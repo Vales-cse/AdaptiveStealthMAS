@@ -78,6 +78,7 @@ end
 # ------------------------------------------------------------------------------
 #   #  wall    .  floor    E  entrance/exit    O  objective (o once taken)
 #   I  intruder    1..9  guards    X  guard and intruder on the same cell
+#   ?  floor seen by a guard    !  floor seen by the intruder (guard wins on overlap)
 const ARROW = Dict(N => '^', E => '>', S => 'v', W => '<')
 
 # The grid only: GRID_SIZE lines of GRID_SIZE characters.
@@ -87,6 +88,13 @@ function render(w::WorldState)
     grid[m.walls] .= '#'
     grid[m.entrance]  = 'E'
     grid[m.objective] = w.has_objective ? 'o' : 'O'
+    # cones only on floor cells; agents are drawn on top afterwards
+    for q in perceive(w, INTRUDER_ID).visible
+        grid[q] == '.' && (grid[q] = '!')
+    end
+    for g in w.guards, q in perceive(w, g.id).visible
+        grid[q] in ('.', '!') && (grid[q] = '?')
+    end
     grid[w.intruder.pos] = 'I'
     for g in w.guards
         grid[g.pos] = g.pos == w.intruder.pos ? 'X' : Char('0' + g.id)

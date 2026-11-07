@@ -45,6 +45,14 @@ end
 
 guard_cells(w) = [g.pos for g in w.guards]
 
+# Is q in the vision cone? Written independently of cone_cells on purpose.
+function in_cone(pos::Pos, facing::Dir, depth::Int, q::Pos)
+    rel, f = q - pos, delta(facing)
+    k   = rel[1] * f[1] + rel[2] * f[2]              # steps forward
+    lat = abs(rel[1] * f[2] - rel[2] * f[1])         # steps sideways
+    1 <= k <= depth && lat <= k - 1
+end
+
 # Cells reachable on foot from `start` (flood fill): is a map playable?
 function reachable(m::GridMap, start::Pos)
     seen, todo = Set([start]), [start]
@@ -71,5 +79,6 @@ const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP]
 @testset "AdaptiveStealthMAS" begin
     include("test_map.jl")
     include("test_environment.jl")
+    include("test_perception.jl")
     include("test_simulation.jl")
 end
