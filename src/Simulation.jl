@@ -88,12 +88,9 @@ function render(w::WorldState)
     grid[m.walls] .= '#'
     grid[m.entrance]  = 'E'
     grid[m.objective] = w.has_objective ? 'o' : 'O'
-    # cones only on floor cells; agents are drawn on top afterwards
-    for q in perceive(w, INTRUDER_ID).visible
-        grid[q] == '.' && (grid[q] = '!')
-    end
-    for g in w.guards, q in perceive(w, g.id).visible
-        grid[q] in ('.', '!') && (grid[q] = '?')
+    # cones on floor only; the intruder (id 0) goes first, so guard cones win
+    for id in agent_ids(w), q in perceive(w, id).visible
+        grid[q] in ('.', '!') && (grid[q] = id == INTRUDER_ID ? '!' : '?')
     end
     grid[w.intruder.pos] = 'I'
     for g in w.guards

@@ -54,9 +54,6 @@ last_known(b::GuardBeliefs, id::Int)    = id == INTRUDER_ID ? b.intruder : nothi
 last_known(b::IntruderBeliefs, id::Int) = get(b.guards, id, nothing)
 
 # Turns since the last sighting (nothing if never seen).
-function sighting_age(b, id::Int)
-    s = last_known(b, id)
-    s === nothing ? nothing : b.t - s.t
-end
+sighting_age(b, id::Int) = (s = last_known(b, id)) === nothing ? nothing : b.t - s.t
 
 end # module BDI
