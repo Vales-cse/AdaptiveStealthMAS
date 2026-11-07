@@ -10,7 +10,7 @@
 using Test, Random
 using AdaptiveStealthMAS
 using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment, AdaptiveStealthMAS.Perception
-using AdaptiveStealthMAS.Agents, AdaptiveStealthMAS.Simulation
+using AdaptiveStealthMAS.BDI, AdaptiveStealthMAS.Agents, AdaptiveStealthMAS.Simulation
 
 # --- Helpers shared by the test files ------------------------------------------
 
@@ -80,5 +80,6 @@ const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP]
     include("test_map.jl")
     include("test_environment.jl")
     include("test_perception.jl")
+    include("test_beliefs.jl")
     include("test_simulation.jl")
 end

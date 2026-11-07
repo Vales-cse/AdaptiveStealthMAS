@@ -44,6 +44,6 @@ rotate_cw(d::Pos) = Pos(d[2], -d[1])       # N -> E -> S -> W
                         T <: Vector  ? value_type(eltype(T)) :
                         !ismutabletype(T) && all(value_type, fieldtypes(T))
         @test value_type(Percept)                            # only immutable values
-        @test !isdefined(Agents, :WorldState)
+        @test !isdefined(Agents, :WorldState) && !isdefined(BDI, :WorldState)
     end
 end
