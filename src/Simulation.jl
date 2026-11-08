@@ -78,20 +78,26 @@ end
 # ------------------------------------------------------------------------------
 #   #  wall    .  floor    E  entrance/exit    O  objective (o once taken)
 #   I  intruder    1..9  guards    X  guard and intruder on the same cell
+#   ?  floor seen by a guard    !  floor seen by the intruder (guard wins on overlap)
 const ARROW = Dict(N => '^', E => '>', S => 'v', W => '<')
 
-# The grid only: GRID_SIZE lines of GRID_SIZE characters.
+# The grid only: GRID_SIZE lines of GRID_SIZE space-separated characters.
 function render(w::WorldState)
     m = w.map
     grid = fill('.', size(m.walls))
     grid[m.walls] .= '#'
     grid[m.entrance]  = 'E'
     grid[m.objective] = w.has_objective ? 'o' : 'O'
+    # cones on floor only; the intruder (id 0) goes first, so guard cones win
+    for id in agent_ids(w), q in perceive(w, id).visible
+        grid[q] in ('.', '!') && (grid[q] = id == INTRUDER_ID ? '!' : '?')
+    end
     grid[w.intruder.pos] = 'I'
     for g in w.guards
         grid[g.pos] = g.pos == w.intruder.pos ? 'X' : Char('0' + g.id)
     end
-    join([String(grid[r, :]) for r in axes(grid, 1)], "\n")
+    # a space between columns makes cells look square in a terminal
+    join([join(grid[r, :], ' ') for r in axes(grid, 1)], "\n")
 end
 
 # One frame of the trace: header + grid + facings (+ events of the turn).

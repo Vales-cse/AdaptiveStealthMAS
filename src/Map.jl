@@ -18,13 +18,16 @@ module Map
 export Pos, Dir, N, E, S, W, Action, MOVE_N, MOVE_E, MOVE_S, MOVE_W, WAIT,
        delta, dir_of, move_towards, opposite, manhattan,
        GridMap, parse_map, in_bounds, is_free, neighbors,
-       GRID_SIZE, SIMPLE_PLAN, SIMPLE_MAP
+       GRID_SIZE, SIMPLE_PLAN, SIMPLE_MAP, INTRUDER_ID
 
 # ------------------------------------------------------------------------------
 # Positions, directions and actions
 # ------------------------------------------------------------------------------
 const Pos       = CartesianIndex{2}   # (row, column): can be added/subtracted like a vector
 const GRID_SIZE = 10                  # every map is GRID_SIZE x GRID_SIZE
+
+# Intruder id (guards are 1..n). Here, not in Environment, so agents can use it.
+const INTRUDER_ID = 0
 
 @enum Dir N E S W                     # facing of an agent (row 1 is the top, so N = row - 1)
 @enum Action MOVE_N MOVE_E MOVE_S MOVE_W WAIT

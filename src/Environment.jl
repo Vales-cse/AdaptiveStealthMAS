@@ -23,7 +23,7 @@ module Environment
 using ..Map
 
 export Params, AgentState, WorldState, Status, RUNNING, CAPTURED, ESCAPED, TIMEOUT,
-       StepEvents, INTRUDER_ID, new_world, step!, agent_state, agent_ids
+       StepEvents, new_world, step!, agent_state, agent_ids
 
 # ------------------------------------------------------------------------------
 # Parameters of an episode (values to be calibrated, see DECISIONS)
@@ -38,7 +38,7 @@ end
 # ------------------------------------------------------------------------------
 # State of the world
 # ------------------------------------------------------------------------------
-const INTRUDER_ID = 0     # guards are 1..n, so sorting ids puts the intruder first
+# INTRUDER_ID (= 0) is defined in Map: guards are 1..n.
 
 mutable struct AgentState
     id::Int

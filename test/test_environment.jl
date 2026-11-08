@@ -87,6 +87,21 @@
             w = new_world(m)
             while w.status == RUNNING
                 agents = [w.intruder; w.guards]
+                # perception: what each agent would receive at the start of this turn
+                for a in agents
+                    p = perceive(w, a.id)
+                    depth = a.id == INTRUDER_ID ? w.params.intruder_vision_depth :
+                                                  w.params.guard_vision_depth
+                    expected = sort([q for q in CartesianIndices(m.walls)
+                                     if in_cone(a.pos, a.facing, depth, q) && is_free(m, q) &&
+                                        line_of_sight(m, a.pos, q)])
+                    p.visible == expected || push!(problems, "visible cells")
+                    truly = [SeenAgent(o.id, o.pos, o.facing) for o in agents
+                             if o.id != a.id && o.pos in expected]
+                    p.seen == truly || push!(problems, "seen agents")
+                    p.alarm == (w.has_objective && m.objective in expected ? m.objective : nothing) ||
+                        push!(problems, "alarm in percept")
+                end
                 before = [(a.pos, a.facing) for a in agents]
                 actions = Dict(id => rand(rng, instances(Action)) for id in agent_ids(w))
                 step!(w, actions)
