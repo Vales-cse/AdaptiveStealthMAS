@@ -31,8 +31,8 @@ export Params, AgentState, WorldState, Status, RUNNING, CAPTURED, ESCAPED, TIMEO
 Base.@kwdef struct Params
     capture_range::Int         = 1    # guard captures at Manhattan distance <= this
     max_turns::Int             = 60   # number of rounds of actions before TIMEOUT
-    guard_vision_depth::Int    = 3    # used from Stage 2 (vision cone)
-    intruder_vision_depth::Int = 3    # used from Stage 2 (vision cone)
+    guard_vision_depth::Int    = 3    # depth of the vision cone
+    intruder_vision_depth::Int = 3    # depth of the vision cone
 end
 
 # ------------------------------------------------------------------------------

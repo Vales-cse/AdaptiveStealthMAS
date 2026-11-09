@@ -1,8 +1,7 @@
 # ==============================================================================
 #  BDI
-#  Beliefs (Stage 2); desires, intentions and commitment strategies (Stage 3/4).
-#  Beliefs are updated ONLY from Percepts and never forget on their own:
-#  deciding that a sighting is too old is agent behaviour (Stage 3).
+#  Beliefs (updated ONLY from Percepts, never forget on their own), desires
+#  and plan following. Intentions and the cycle live in Agents.
 #
 #  Depends on: Map, Perception
 # ==============================================================================
@@ -11,7 +10,8 @@ module BDI
 using ..Map
 using ..Perception
 
-export Sighting, GuardBeliefs, IntruderBeliefs, update_beliefs!, last_known, sighting_age
+export Sighting, GuardBeliefs, IntruderBeliefs, update_beliefs!, last_known, sighting_age,
+       Desire, follow_plan!
 
 struct Sighting
     pos::Pos
@@ -55,5 +55,21 @@ last_known(b::IntruderBeliefs, id::Int) = get(b.guards, id, nothing)
 
 # Turns since the last sighting (nothing if never seen).
 sighting_age(b, id::Int) = (s = last_known(b, id)) === nothing ? nothing : b.t - s.t
+
+# --- Desires and plans ----------------------------------------------------------
+
+struct Desire
+    kind::Symbol          # guards: :patrol | :investigate | :pursue; intruder: :objective | :escape
+    target::Pos
+    utility::Float64
+end
+
+# Follow the plan without replanning: drop reached cells, step to the next one.
+function follow_plan!(plan::Vector{Pos}, pos::Pos)
+    while !isempty(plan) && plan[1] == pos
+        popfirst!(plan)
+    end
+    isempty(plan) ? WAIT : action_towards(pos, plan[1])
+end
 
 end # module BDI

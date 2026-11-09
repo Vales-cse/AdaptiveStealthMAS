@@ -16,12 +16,14 @@ julia --project -e 'using Pkg; Pkg.test()'
 ```
 
 ## Run an episode
-Demo with scripted agents on the simple map, printed as an ASCII trace:
+One episode on the simple map, printed as an ASCII trace (grid, vision cones, each agent's intention):
 ```
-julia --project scripts/run_episode.jl            # escape scenario
+julia --project scripts/run_episode.jl bdi [seed]   # BDI guards + blind intruder (default, seed 1)
+julia --project scripts/run_episode.jl escape       # scripted agents
 julia --project scripts/run_episode.jl capture
 julia --project scripts/run_episode.jl timeout
 ```
+The same seed always gives the same episode.
 
 ## Run the experiments
 TBD.
