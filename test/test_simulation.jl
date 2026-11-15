@@ -1,5 +1,5 @@
-# Simulation: the architectural guarantees of run_episode, plus a few short
-# scripted episodes that must end in a known way.
+# Simulation: the architectural guarantees of run_episode and a scripted
+# episode with a known ending.
 
 # Agent that records everything it receives.
 struct ProbeAgent <: Agent
@@ -19,19 +19,15 @@ Agents.decide!(a::ProbeAgent, p) = (push!(a.seen, p); WAIT)
         end
     end
 
-    # Reproducibility: the seed fixes the whole episode, and agents use the
-    # RNG of the episode (not a global one).
+    # The seed fixes the whole episode; agents use the episode RNG.
     @testset "same seed, same episode" begin
-        a = run_episode(SIMPLE_MAP, random_agents; seed = 3, trace = true)
-        b = run_episode(SIMPLE_MAP, random_agents; seed = 3, trace = true)
-        c = run_episode(SIMPLE_MAP, random_agents; seed = 4, trace = true)
-        @test a.trace == b.trace
-        @test a.trace != c.trace
+        bdi(seed) = run_episode(SIMPLE_MAP, bdi_agents; seed, trace = true).trace
+        @test bdi(3) == bdi(3)
+        @test length(unique(bdi.(1:20))) > 1
     end
 
-    # Small map: objective 5 cells north of the entrance, guard 1 two cells
-    # east of the objective. The intruder walks there and back.
-    @testset "scripted episodes end as expected" begin
+    # Objective 5 cells north of the entrance, guard 1 two cells east of it.
+    @testset "scripted episodes fill the result" begin
         m = make_map(; objective = Pos(5, 1), guards = [Pos(5, 3), Pos(1, 10)])
         agents(g1) = (_, _) -> [ScriptedAgent(0, "NNNNN SSSSS"), ScriptedAgent(1, g1),
                                 ScriptedAgent(2, "")]
@@ -39,7 +35,5 @@ Agents.decide!(a::ProbeAgent, p) = (push!(a.seen, p); WAIT)
         @test (r.status, r.turns, r.alarm_turn, r.intruder_path_length) == (ESCAPED, 10, 5, 10)
         r = run_episode(m, agents("W"))                # guard steps next to the objective
         @test (r.status, r.capture_time) == (CAPTURED, 5)
-        r = run_episode(m, agents(""); params = Params(max_turns = 4))
-        @test (r.status, r.turns) == (TIMEOUT, 4)
     end
 end

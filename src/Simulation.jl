@@ -31,7 +31,7 @@ struct EpisodeResult
     alarm_turn::Union{Nothing,Int}      # turn the objective was taken, if any
     intruder_path_length::Int           # number of cells the intruder actually moved
     messages::Int                       # messages sent (always 0 until Stage 5)
-    planner_calls::Int                  # A* calls (always 0 until Stage 4)
+    planner_calls::Int                  # A* calls of the intruder
     trace::Vector{String}               # one ASCII frame per turn (empty if trace = false)
 end
 
@@ -65,12 +65,13 @@ function run_episode(m::GridMap, make_agents::Function;
         events = step!(world, actions)
         # 3. bookkeeping
         world.intruder.pos != before && (path_length += 1)
-        trace && push!(frames, frame(world, events))
+        trace && push!(frames, frame(world, events; minds = filter(!isempty, describe.(agents))))
     end
 
     capture_time = world.status == CAPTURED ? world.t : nothing
     alarm_turn   = isempty(world.alarms) ? nothing : first(world.alarms[1])
-    EpisodeResult(world.status, world.t, capture_time, alarm_turn, path_length, 0, 0, frames)
+    calls = sum(planner_calls, agents)                 # only the intruder counts (see DECISIONS)
+    EpisodeResult(world.status, world.t, capture_time, alarm_turn, path_length, 0, calls, frames)
 end
 
 # ------------------------------------------------------------------------------
@@ -100,8 +101,8 @@ function render(w::WorldState)
     join([join(grid[r, :], ' ') for r in axes(grid, 1)], "\n")
 end
 
-# One frame of the trace: header + grid + facings (+ events of the turn).
-function frame(w::WorldState, ev::Union{Nothing,StepEvents} = nothing)
+# One frame: header + grid + facings (+ events and agent intentions of the turn).
+function frame(w::WorldState, ev::Union{Nothing,StepEvents} = nothing; minds::Vector{String} = String[])
     header = "t=$(w.t)  status=$(w.status)  objective=$(w.has_objective ? "taken" : "no")"
     who(a) = (a.id == INTRUDER_ID ? "I" : "G$(a.id)") * "$(Tuple(a.pos))$(ARROW[a.facing])"
     facings = join([who(w.intruder); who.(w.guards)], "  ")
@@ -111,6 +112,7 @@ function frame(w::WorldState, ev::Union{Nothing,StepEvents} = nothing)
         isempty(ev.captured_by) || push!(notes, "captured by guard(s) $(ev.captured_by)")
         isempty(ev.blocked) || push!(notes, "blocked: $(ev.blocked)")
     end
+    isempty(minds) || push!(notes, join(minds, "  |  "))     # what each agent intends
     join([header; render(w); facings; notes], "\n")
 end
 

@@ -1,10 +1,9 @@
 name = "AdaptiveStealthMAS"
 uuid = "c45640d5-8f38-468c-95e8-947a92e5abcb"
-authors = ["Valerio Ascione <valasc@alum.us.es>"]
 version = "0.1.0"
+authors = ["Valerio Ascione <valasc@alum.us.es>"]
 
 [deps]
-Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 
 [compat]

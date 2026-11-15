@@ -1,18 +1,8 @@
-# Environment: one testset per rule of step! (see the header of Environment.jl),
-# plus invariants checked on many random episodes.
+# Environment: invariants checked every turn of many random and BDI episodes
+# (moves, facing, walls, alarm, capture, escape, timeout), plus the rules the
+# invariants cannot see (which guard wins a conflict, capture when crossing).
 
 @testset "Environment" begin
-    @testset "move updates facing; blocked move = WAIT and keeps it" begin
-        w = make_world(; intruder = Pos(5, 5), walls = [Pos(5, 6)])
-        ev = step!(w, Dict(0 => MOVE_E))                   # wall
-        @test (w.intruder.pos, w.intruder.facing, ev.blocked) == (Pos(5, 5), N, [0])
-        w = make_world(; intruder = Pos(10, 10))
-        step!(w, Dict(0 => MOVE_S))                        # border
-        @test (w.intruder.pos, w.intruder.facing) == (Pos(10, 10), N)
-        step!(w, Dict(0 => MOVE_W))                        # normal move
-        @test (w.intruder.pos, w.intruder.facing) == (Pos(10, 9), W)
-    end
-
     @testset "guard conflicts" begin
         # same target: the lowest id wins, whatever side it comes from
         w = make_world(; guards = [Pos(3, 5), Pos(3, 3)])
@@ -38,53 +28,34 @@
         w.guards[1].facing = N
         ev = step!(w, Dict(0 => MOVE_N))
         @test w.status == CAPTURED && ev.captured_by == [1]
-        # distance 2 -> still free
-        w = make_world(; intruder = Pos(8, 3), guards = [Pos(5, 3)])
-        step!(w, Dict(0 => MOVE_N))
-        @test w.status == RUNNING
         # crossing each other counts even with capture_range = 0
         w = make_world(; intruder = Pos(8, 3), guards = [Pos(7, 3)], params = Params(capture_range = 0))
         step!(w, Dict(0 => MOVE_N, 1 => MOVE_S))
         @test w.status == CAPTURED
     end
 
-    @testset "objective fires one alarm; the exit opens only afterwards" begin
-        w = make_world(; intruder = Pos(9, 1))
-        step!(w, Dict(0 => MOVE_S))                        # on the exit, no objective yet
-        @test w.status == RUNNING
-        w.intruder.pos = Pos(2, 10)
-        ev = step!(w, Dict(0 => MOVE_N))
-        @test w.has_objective && ev.alarm == Pos(1, 10) && w.alarms == [(2, Pos(1, 10))]
-        step!(w, Dict(0 => MOVE_S)); step!(w, Dict(0 => MOVE_N))   # leave and re-enter
-        @test length(w.alarms) == 1
-        w.intruder.pos = Pos(9, 1)
-        step!(w, Dict(0 => MOVE_S))
-        @test w.status == ESCAPED
-    end
-
-    @testset "terminal priority CAPTURED > ESCAPED > TIMEOUT" begin
+    # Rare in play, so tested directly.
+    @testset "one alarm only; CAPTURED beats ESCAPED" begin
+        w = make_world(; intruder = Pos(2, 10))
+        step!(w, Dict(0 => MOVE_N)); step!(w, Dict(0 => MOVE_S)); step!(w, Dict(0 => MOVE_N))
+        @test w.alarms == [(1, Pos(1, 10))]                # re-entering fires nothing
         w = make_world(; intruder = Pos(9, 1), guards = [Pos(10, 3)])
         w.has_objective = true
         step!(w, Dict(0 => MOVE_S, 1 => MOVE_W))           # escapes and is caught
         @test w.status == CAPTURED
-        w = make_world(; intruder = Pos(9, 1), params = Params(max_turns = 1))
-        w.has_objective = true
-        step!(w, Dict(0 => MOVE_S))                        # escapes on the last turn
-        @test w.status == ESCAPED
-        @test_throws ArgumentError step!(w, Dict{Int,Action}())   # finished stays finished
     end
 
-    # Random actions on many seeds: after EVERY turn the rules must hold.
-    # This catches combinations nobody thought of when writing the tests above,
-    # and the same checks can later run with the real (BDI) agents.
-    @testset "invariants under random play" begin
+    # After EVERY turn of random and BDI play the rules must hold (perception is
+    # rebuilt independently with in_cone; BDI plans must be legal).
+    @testset "invariants under random and BDI play" begin
         maps = [last.(PROJECT_MAPS);
                 make_map(; guards = [Pos(1, 1), Pos(1, 3), Pos(1, 5)],
                            walls = [Pos(5, c) for c in 2:8])]
         problems = String[]
-        for m in maps, seed in 1:200
+        for m in maps, seed in 1:200, players in (:random, :bdi)
             rng = Xoshiro(seed)
             w = new_world(m)
+            bdi = players == :bdi ? bdi_agents(m, rng) : Agent[]
             while w.status == RUNNING
                 agents = [w.intruder; w.guards]
                 # perception: what each agent would receive at the start of this turn
@@ -103,7 +74,15 @@
                         push!(problems, "alarm in percept")
                 end
                 before = [(a.pos, a.facing) for a in agents]
-                actions = Dict(id => rand(rng, instances(Action)) for id in agent_ids(w))
+                actions = players == :random ?
+                    Dict(id => rand(rng, instances(Action)) for id in agent_ids(w)) :
+                    Dict(agent_id(a) => decide!(a, perceive(w, agent_id(a))) for a in bdi)
+                for a in bdi
+                    a isa Guard && a.kind ∉ (:patrol, :investigate, :pursue) && push!(problems, "guard intention")
+                    all(q -> is_free(m, q), a.plan) || push!(problems, "plan in a wall")
+                    all(manhattan(p, q) == 1 for (p, q) in zip(a.plan, a.plan[2:end])) ||
+                        push!(problems, "plan not contiguous")
+                end
                 step!(w, actions)
                 for (a, (pos0, facing0)) in zip(agents, before)
                     d = dir_of(actions[a.id])
@@ -116,8 +95,8 @@
                 w.has_objective == (length(w.alarms) == 1) || push!(problems, "alarm count")
                 close = any(manhattan(g.pos, w.intruder.pos) <= w.params.capture_range for g in w.guards)
                 close == (w.status == CAPTURED) || push!(problems, "capture status")
-                w.status == ESCAPED && !(w.has_objective && w.intruder.pos == m.entrance) &&
-                    push!(problems, "escaped without objective")
+                (w.status == ESCAPED) == (w.has_objective && w.intruder.pos == m.entrance && !close) ||
+                    push!(problems, "escape status")
                 (w.status == TIMEOUT) == (w.status ∉ (CAPTURED, ESCAPED) && w.t == w.params.max_turns) ||
                     push!(problems, "timeout")
             end

@@ -16,8 +16,8 @@
 module Map
 
 export Pos, Dir, N, E, S, W, Action, MOVE_N, MOVE_E, MOVE_S, MOVE_W, WAIT,
-       delta, dir_of, move_towards, opposite, manhattan,
-       GridMap, parse_map, in_bounds, is_free, neighbors,
+       delta, dir_of, move_towards, opposite, manhattan, action_towards,
+       GridMap, parse_map, is_free, neighbors,
        GRID_SIZE, SIMPLE_PLAN, SIMPLE_MAP, INTRUDER_ID
 
 # ------------------------------------------------------------------------------
@@ -47,6 +47,12 @@ move_towards(d::Dir) = Action(Int(d))
 
 manhattan(a::Pos, b::Pos) = sum(abs.(Tuple(a - b)))   # L1 distance between two cells
 
+# The move action from a to the ADJACENT cell b (WAIT if b is not adjacent).
+function action_towards(a::Pos, b::Pos)
+    i = findfirst(==(b - a), DELTAS)
+    i === nothing ? WAIT : move_towards(DIRS[i])
+end
+
 # ------------------------------------------------------------------------------
 # The map
 # ------------------------------------------------------------------------------
@@ -59,13 +65,16 @@ struct GridMap
     guard_facings::Vector{Dir}    # guard_facings[i] = initial facing of guard i
 end
 
-in_bounds(m::GridMap, p::Pos) = checkbounds(Bool, m.walls, p)
 # A cell is free if it is inside the grid and not a wall. Cells outside the
 # grid behave like walls: there is no need for an outer ring of '#'.
-is_free(m::GridMap, p::Pos) = in_bounds(m, p) && !m.walls[p]
+# The BitMatrix methods serve agents that know the walls but not the whole
+# GridMap (guards must not know the objective).
+is_free(walls::BitMatrix, p::Pos) = checkbounds(Bool, walls, p) && !walls[p]
+is_free(m::GridMap, p::Pos) = is_free(m.walls, p)
 
 # Free neighbours of p, always in the order N, E, S, W.
-neighbors(m::GridMap, p::Pos) = [p + d for d in DELTAS if is_free(m, p + d)]
+neighbors(walls::BitMatrix, p::Pos) = [p + d for d in DELTAS if is_free(walls, p + d)]
+neighbors(m::GridMap, p::Pos) = neighbors(m.walls, p)
 
 # Build a GridMap from a plan of characters, checking that the plan makes sense.
 #   intruder_facing  initial facing of the intruder

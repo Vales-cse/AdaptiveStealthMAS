@@ -10,7 +10,8 @@
 using Test, Random
 using AdaptiveStealthMAS
 using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment, AdaptiveStealthMAS.Perception
-using AdaptiveStealthMAS.BDI, AdaptiveStealthMAS.Agents, AdaptiveStealthMAS.Simulation
+using AdaptiveStealthMAS.Pathfinding, AdaptiveStealthMAS.BDI, AdaptiveStealthMAS.Agents
+using AdaptiveStealthMAS.Simulation
 
 # --- Helpers shared by the test files ------------------------------------------
 
@@ -53,25 +54,6 @@ function in_cone(pos::Pos, facing::Dir, depth::Int, q::Pos)
     1 <= k <= depth && lat <= k - 1
 end
 
-# Cells reachable on foot from `start` (flood fill): is a map playable?
-function reachable(m::GridMap, start::Pos)
-    seen, todo = Set([start]), [start]
-    while !isempty(todo)
-        for q in neighbors(m, pop!(todo))
-            q in seen || (push!(seen, q); push!(todo, q))
-        end
-    end
-    seen
-end
-
-# Agent that acts at random with the EPISODE rng (tests reproducibility).
-struct RandomAgent <: Agent
-    id::Int
-    rng::AbstractRNG
-end
-Agents.decide!(a::RandomAgent, ::Percept) = rand(a.rng, instances(Action))
-random_agents(m, rng) = [RandomAgent(i, rng) for i in 0:length(m.guard_starts)]
-
 # Every map used by the project. Add STRUCTURED_MAP here when it exists.
 const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP]
 
@@ -81,5 +63,7 @@ const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP]
     include("test_environment.jl")
     include("test_perception.jl")
     include("test_beliefs.jl")
+    include("test_pathfinding.jl")
+    include("test_agents.jl")
     include("test_simulation.jl")
 end
