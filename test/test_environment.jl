@@ -52,10 +52,10 @@
                 make_map(; guards = [Pos(1, 1), Pos(1, 3), Pos(1, 5)],
                            walls = [Pos(5, c) for c in 2:8])]
         problems = String[]
-        for m in maps, seed in 1:200, players in (:random, :bdi)
+        for m in maps, seed in 1:200, players in (:random, COMMITMENTS...)   # BDI: each intruder strategy
             rng = Xoshiro(seed)
             w = new_world(m)
-            bdi = players == :bdi ? bdi_agents(m, rng) : Agent[]
+            bdi = players == :random ? Agent[] : bdi_agents(m, rng; intruder = IntruderParams(commitment = players))
             while w.status == RUNNING
                 agents = [w.intruder; w.guards]
                 # perception: what each agent would receive at the start of this turn
@@ -79,6 +79,7 @@
                     Dict(agent_id(a) => decide!(a, perceive(w, agent_id(a))) for a in bdi)
                 for a in bdi
                     a isa Guard && a.kind ∉ (:patrol, :investigate, :pursue) && push!(problems, "guard intention")
+                    a isa Intruder && a.kind ∉ (:objective, :escape, :evade) && push!(problems, "intruder intention")
                     all(q -> is_free(m, q), a.plan) || push!(problems, "plan in a wall")
                     all(manhattan(p, q) == 1 for (p, q) in zip(a.plan, a.plan[2:end])) ||
                         push!(problems, "plan not contiguous")

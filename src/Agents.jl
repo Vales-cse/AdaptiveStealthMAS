@@ -184,11 +184,10 @@ end
 # Capabilities and constants in one place, so I can experiment without going crazy with the code :D
 Base.@kwdef struct IntruderParams
     commitment::Symbol        = :blind   # :blind | :open_minded
-    uses_danger::Bool         = true     # false: unit-cost plans, never unsafe, no evade
+    uses_danger::Bool         = true     # false: unit-cost plans, no evade
     can_evade::Bool           = true     # false: no :evade desire
     danger_decay::Float64     = 0.7      # danger kept per turn
     danger_weight::Float64    = 10.0     # cell cost = 1 + weight * danger
-    danger_threshold::Float64 = 0.5      # a plan crossing more danger is unsafe
     evade_weight::Float64     = 2.0      # evade utility = weight * danger here
     evade_radius::Int         = 3        # hiding cells within this many steps
     hide_memory::Int          = 3        # hide from guards seen at most this many turns ago
@@ -244,7 +243,6 @@ function revise!(a::Intruder, p::Percept)
 end
 
 invalid(a::Intruder, p::Percept) = isempty(a.plan) || any(s -> s.pos == a.plan[1], p.seen)
-unsafe(a::Intruder) = any(q -> danger(a)[q] > a.params.danger_threshold, a.plan)
 
 # Commitment strategies: when to think again basically
 function reconsider(a::Intruder, p::Percept)
@@ -254,8 +252,8 @@ function reconsider(a::Intruder, p::Percept)
     a.params.commitment == :blind && return false
     # open-minded: a guard on the next cell, think now
     invalid(a, p) && return true
-    # open-minded: danger on the route or news, but not before a minimum lifetime
-    p.t - a.since >= a.params.min_lifetime && (unsafe(a) || !isempty(p.seen))
+    # open-minded: news (a guard seen), but not before a minimum lifetime
+    p.t - a.since >= a.params.min_lifetime && !isempty(p.seen)
 end
 
 # Hiding cell near me: out of sight of recent guards first, then safe, then near, inspired by my beloved MGS game

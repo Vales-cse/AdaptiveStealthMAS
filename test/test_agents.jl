@@ -81,14 +81,12 @@ end
     @testset "reconsider: when each strategy drops its intention" begin
         guard_far = [SeenAgent(1, Pos(1, 10), S)]
         for (case, expected) in [(:news, (false, false, true)),     # blind, open young, open old
-                                 (:invalid, (false, true, true)),
-                                 (:unsafe, (false, false, true))]
+                                 (:invalid, (false, true, true))]
             got = Bool[]
             for (c, t) in [(:blind, 1), (:open_minded, 1), (:open_minded, 5)]
                 a = intruder(c)
                 decide!(a, see(0, 0, open_map.entrance, N))               # plan, no danger
                 seen = case == :invalid ? [SeenAgent(1, a.plan[1], S)] : guard_far
-                case == :unsafe && (a.beliefs.danger[a.plan[3]] = 1.0)
                 push!(got, Agents.reconsider(a, see(t, 0, open_map.entrance, N; seen)))
             end
             @test (case, Tuple(got)) == (case, expected)
