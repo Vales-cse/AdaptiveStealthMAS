@@ -19,8 +19,8 @@ using ..Pathfinding
 using ..BDI
 
 export Agent, decide!, agent_id, planner_calls, describe,
-       ScriptedAgent, parse_script, Guard, Intruder, bdi_agents,
-       PURSUE_MEMORY, INVESTIGATE_TIMEOUT, PATROL_RADIUS
+       ScriptedAgent, parse_script, Guard, Intruder, IntruderParams, COMMITMENTS, bdi_agents,
+       GuardParams
 
 abstract type Agent end
 
@@ -63,9 +63,13 @@ end
 # ------------------------------------------------------------------------------
 # Guard: PATROL -> INVESTIGATE -> PURSUE (capture is decided by the environment)
 # ------------------------------------------------------------------------------
-const PURSUE_MEMORY       = 2    # a sighting this old (turns) still means "pursue"
-const INVESTIGATE_TIMEOUT = 10   # turns before giving up an investigation
-const PATROL_RADIUS       = 4    # zone = free cells within this many steps of the start
+# I noticed a params struct is better than constants for testing and fast changes,
+# so guards get one too! (same idea as IntruderParams)
+Base.@kwdef struct GuardParams
+    pursue_memory::Int       = 2    # a sighting this old (turns) still means "pursue"
+    investigate_timeout::Int = 10   # turns before giving up an investigation
+    patrol_radius::Int       = 4    # zone = free cells within this many steps of the start
+end
 
 # Knows the walls and its zone, NOT the GridMap (so not the objective).
 mutable struct Guard <: Agent
@@ -73,6 +77,7 @@ mutable struct Guard <: Agent
     walls::BitMatrix
     zone::Vector{Pos}
     rng::AbstractRNG
+    params::GuardParams
     # --- beliefs ---
     beliefs::GuardBeliefs
     blocked::Bool             # last move failed (from last_pos/last_action)
@@ -87,11 +92,11 @@ mutable struct Guard <: Agent
     alarm_handled::Bool       # the alarm is investigated once
 end
 
-function Guard(id::Int, m::GridMap, rng::AbstractRNG)
+function Guard(id::Int, m::GridMap, rng::AbstractRNG; params::GuardParams = GuardParams())
     start = m.guard_starts[id]
     dist  = bfs_distances(m.walls, start)
-    zone  = [p for p in CartesianIndices(m.walls) if dist[p] <= PATROL_RADIUS]
-    Guard(id, copy(m.walls), zone, rng, GuardBeliefs(), false, start, WAIT,
+    zone  = [p for p in CartesianIndices(m.walls) if dist[p] <= params.patrol_radius]
+    Guard(id, copy(m.walls), zone, rng, params, GuardBeliefs(), false, start, WAIT,
           :none, start, Pos[], 0, start, false)
 end
 
@@ -124,10 +129,10 @@ function guard_desires(g::Guard, p::Percept)
     ds  = Desire[]
     s   = g.beliefs.intruder
     age = sighting_age(g.beliefs, INTRUDER_ID)
-    if s !== nothing && age <= PURSUE_MEMORY
+    if s !== nothing && age <= g.params.pursue_memory
         push!(ds, Desire(:pursue, predict(g.walls, s, age), 3.0))
     end
-    if g.kind == :investigate && p.pos != g.target && p.t - g.since < INVESTIGATE_TIMEOUT
+    if g.kind == :investigate && p.pos != g.target && p.t - g.since < g.params.investigate_timeout
         push!(ds, Desire(:investigate, g.target, 2.0))                    # stay committed
     elseif g.kind == :pursue && s !== nothing
         push!(ds, Desire(:investigate, predict(g.walls, s, age), 2.0))    # just lost it
@@ -174,49 +179,131 @@ function decide!(g::Guard, p::Percept)
 end
 
 # ------------------------------------------------------------------------------
-# Intruder: knows map, objective and exit. Stage 3: blind commitment only.
+# Intruder: knows map, objective and exit; plans on its believed danger
 # ------------------------------------------------------------------------------
+# Capabilities and constants in one place, so I can experiment without going crazy with the code :D
+Base.@kwdef struct IntruderParams
+    commitment::Symbol        = :blind   # :blind | :open_minded
+    uses_danger::Bool         = true     # false: unit-cost plans, never unsafe, no evade
+    can_evade::Bool           = true     # false: no :evade desire
+    danger_decay::Float64     = 0.7      # danger kept per turn
+    danger_weight::Float64    = 10.0     # cell cost = 1 + weight * danger
+    danger_threshold::Float64 = 0.5      # a plan crossing more danger is unsafe
+    evade_weight::Float64     = 2.0      # evade utility = weight * danger here
+    evade_radius::Int         = 3        # hiding cells within this many steps
+    hide_memory::Int          = 3        # hide from guards seen at most this many turns ago
+    hysteresis::Float64       = 0.5      # open-minded: utility gain needed to switch desire
+    path_hysteresis::Float64  = 0.25     # open-minded: switch route only if this much cheaper (fraction)
+    min_lifetime::Int         = 3        # open-minded: turns before news can reconsider
+end
+
+const COMMITMENTS = (:blind, :open_minded)
+
 mutable struct Intruder <: Agent
     id::Int
     map::GridMap
+    params::IntruderParams
     planner_calls::Int
     # --- beliefs ---
-    beliefs::IntruderBeliefs  # updated now, read by the Stage 4 strategies
+    beliefs::IntruderBeliefs
     has_objective::Bool
     # --- intention ---
-    kind::Symbol              # :none | :objective | :escape
+    kind::Symbol              # :none | :objective | :escape | :evade
     target::Pos
     plan::Vector{Pos}
+    utility::Float64          # utility of the intention when adopted (hysteresis)
+    since::Int                # turn it was last adopted or confirmed (minimum lifetime)
 end
 
-# Stage 4 adds :single_minded and :open_minded (and stores the strategy).
-function Intruder(m::GridMap; commitment::Symbol = :blind)
-    commitment == :blind ||
-        throw(ArgumentError("commitment :$commitment not available yet (only :blind)"))
-    Intruder(INTRUDER_ID, m, 0, IntruderBeliefs(), false, :none, m.entrance, Pos[])
+function Intruder(m::GridMap; params::IntruderParams = IntruderParams())
+    params.commitment in COMMITMENTS ||
+        throw(ArgumentError("unknown commitment :$(params.commitment), use one of $COMMITMENTS"))
+    Intruder(INTRUDER_ID, m, params, 0, IntruderBeliefs(), false, :none, m.entrance, Pos[], 0.0, 0)
 end
 
 planner_calls(a::Intruder) = a.planner_calls
-describe(a::Intruder) = "I $(a.kind)->$(Tuple(a.target))"
+describe(a::Intruder) = "I $(a.params.commitment) $(a.kind)->$(Tuple(a.target))"
+
+# Danger as the intruder uses it (all zero without the capability)
+danger(a::Intruder) = a.params.uses_danger ? a.beliefs.danger : zeros(size(a.beliefs.danger))
+cost_map(a::Intruder) = 1 .+ a.params.danger_weight .* danger(a)
+
+# Every A* call of the intruder goes through here (planner-call metric ofc)
+function plan_to(a::Intruder, from::Pos, to::Pos)
+    a.planner_calls += 1
+    something(astar(a.map.walls, from, to; cost = cost_map(a)), Pos[])
+end
 
 function revise!(a::Intruder, p::Percept)
     update_beliefs!(a.beliefs, p)
+    update_danger!(a.beliefs, a.map, p, a.params.danger_decay)
     p.pos == a.map.objective && (a.has_objective = true)
+    while !isempty(a.plan) && a.plan[1] == p.pos       # plan[1] = next cell
+        popfirst!(a.plan)
+    end
 end
 
-# Blind: think only with no intention or once it is achieved.
-reconsider(a::Intruder, p::Percept) = a.kind == :none || p.pos == a.target
+invalid(a::Intruder, p::Percept) = isempty(a.plan) || any(s -> s.pos == a.plan[1], p.seen)
+unsafe(a::Intruder) = any(q -> danger(a)[q] > a.params.danger_threshold, a.plan)
 
-intruder_desires(a::Intruder) =
-    a.has_objective ? [Desire(:escape, a.map.entrance, 1.0)] :
-                      [Desire(:objective, a.map.objective, 1.0)]
+# Commitment strategies: when to think again basically
+function reconsider(a::Intruder, p::Percept)
+    # no intention or intention achieved: think
+    (a.kind == :none || p.pos == a.target) && return true
+    # blind: never think mid-route
+    a.params.commitment == :blind && return false
+    # open-minded: a guard on the next cell, think now
+    invalid(a, p) && return true
+    # open-minded: danger on the route or news, but not before a minimum lifetime
+    p.t - a.since >= a.params.min_lifetime && (unsafe(a) || !isempty(p.seen))
+end
+
+# Hiding cell near me: out of sight of recent guards first, then safe, then near, inspired by my beloved MGS game
+function evade_target(a::Intruder, p::Percept)
+    dist   = bfs_distances(a.map.walls, p.pos)
+    guards = [s.pos for s in values(a.beliefs.guards) if a.beliefs.t - s.t <= a.params.hide_memory]
+    best, best_score = nothing, Inf
+    for q in CartesianIndices(dist)
+        0 < dist[q] <= a.params.evade_radius || continue
+        seen  = any(g -> line_of_sight(a.map, g, q), guards)
+        score = 10 * seen + 5 * danger(a)[q] + dist[q]       # 10 > 5 + radius: hidden wins
+        if score < best_score
+            best, best_score = q, score
+        end
+    end
+    best
+end
+
+function intruder_desires(a::Intruder, p::Percept)
+    goal = a.has_objective ? Desire(:escape, a.map.entrance, 1.0) :
+                             Desire(:objective, a.map.objective, 1.0)
+    ds = [goal]
+    u = a.params.evade_weight * danger(a)[p.pos]             # grows with danger here
+    if a.params.can_evade && u > 0
+        q = evade_target(a, p)
+        q === nothing || push!(ds, Desire(:evade, q, u))
+    end
+    ds
+end
 
 function deliberate!(a::Intruder, p::Percept)
-    desires = intruder_desires(a)
+    desires = intruder_desires(a, p)
     best = desires[argmax(map(d -> d.utility, desires))]
-    a.kind, a.target = best.kind, best.target
-    a.plan = something(astar(a.map.walls, p.pos, a.target), Pos[])
-    a.planner_calls += 1
+    plan = plan_to(a, p.pos, best.target)
+    # open-minded keeps its intention unless the new one is clearly better
+    if a.params.commitment == :open_minded && a.kind != :none && p.pos != a.target && !invalid(a, p)
+        cost = cost_map(a)
+        if best.kind != a.kind
+            keep = best.utility <= a.utility + a.params.hysteresis
+        else
+            keep = path_cost(cost, plan) >= (1 - a.params.path_hysteresis) * path_cost(cost, a.plan)
+        end
+        if keep
+            a.since = p.t                                    # confirmed: wait before rethinking
+            return
+        end
+    end
+    a.kind, a.target, a.utility, a.plan, a.since = best.kind, best.target, best.utility, plan, p.t
 end
 
 execute!(a::Intruder, p::Percept) = follow_plan!(a.plan, p.pos)
@@ -228,9 +315,10 @@ function decide!(a::Intruder, p::Percept)
 end
 
 # ------------------------------------------------------------------------------
-# make_agents for run_episode: intruder + one guard per start cell.
+# make_agents for run_episode: intruder + one guard per start cell
 # ------------------------------------------------------------------------------
-bdi_agents(m::GridMap, rng::AbstractRNG; commitment::Symbol = :blind) =
-    Agent[Intruder(m; commitment); [Guard(i, m, rng) for i in eachindex(m.guard_starts)]]
+bdi_agents(m::GridMap, rng::AbstractRNG; intruder::IntruderParams = IntruderParams(),
+           guard::GuardParams = GuardParams()) =
+    Agent[Intruder(m; params = intruder); [Guard(i, m, rng; params = guard) for i in eachindex(m.guard_starts)]]
 
 end # module Agents
