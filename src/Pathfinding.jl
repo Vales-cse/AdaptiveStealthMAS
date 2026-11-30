@@ -1,7 +1,7 @@
 # ==============================================================================
 #  Pathfinding
-#  Deterministic A* on the walls (unit cost; Stage 4 adds the risk cost).
-#  Works on the BitMatrix of walls, so guards can use it without the GridMap.
+#  Deterministic A* on the walls (guards can use it without the GridMap).
+#  Optional cost matrix = cost of entering each cell (default 1).
 #
 #  Depends on: Map
 # ==============================================================================
@@ -9,19 +9,23 @@ module Pathfinding
 
 using ..Map
 
-export astar, bfs_distances, UNREACHABLE
+export astar, path_cost, bfs_distances, UNREACHABLE
 
 const UNREACHABLE = typemax(Int) ÷ 2
 
 # Cells to walk from `from` to `to` (`from` excluded). Pos[] if already there,
 # nothing if unreachable. Ties: smallest (f, h, insertion order); N,E,S,W order.
-function astar(walls::BitMatrix, from::Pos, to::Pos)
+# Costs >= 1 keep the Manhattan heuristic admissible (optimal path).
+function astar(walls::BitMatrix, from::Pos, to::Pos; cost::Union{Nothing,Matrix{Float64}} = nothing)
+    cost === nothing || all(>=(1.0), cost) ||
+        throw(ArgumentError("every cell cost must be >= 1 (Manhattan heuristic)"))
     (is_free(walls, from) && is_free(walls, to)) || return nothing
-    g    = fill(UNREACHABLE, size(walls))
+    step(q) = cost === nothing ? 1.0 : cost[q]
+    g    = fill(Inf, size(walls))            # best known cost from `from`
     prev = Dict{Pos,Pos}()
-    open = Tuple{Int,Int,Int,Pos}[]          # (f, h, order, cell), linear scan
+    open = Tuple{Float64,Int,Int,Pos}[]      # (f, h, order, cell), linear scan
     order = 0
-    g[from] = 0
+    g[from] = 0.0
     push!(open, (manhattan(from, to), manhattan(from, to), order, from))
     while !isempty(open)
         i = argmin(open)                     # lexicographic on the tuple
@@ -36,8 +40,8 @@ function astar(walls::BitMatrix, from::Pos, to::Pos)
             return path
         end
         for q in neighbors(walls, p)
-            g[p] + 1 < g[q] || continue
-            g[q], prev[q] = g[p] + 1, p
+            g[p] + step(q) < g[q] || continue
+            g[q], prev[q] = g[p] + step(q), p
             h = manhattan(q, to)
             order += 1
             filter!(x -> x[4] != q, open)    # one entry per cell
@@ -46,6 +50,9 @@ function astar(walls::BitMatrix, from::Pos, to::Pos)
     end
     nothing
 end
+
+# Total cost of the cells entered along a path.
+path_cost(cost::Matrix{Float64}, path::Vector{Pos}) = sum(q -> cost[q], path; init = 0.0)
 
 # Steps from `start` to every cell (BFS), UNREACHABLE where it cannot go.
 function bfs_distances(walls::BitMatrix, start::Pos)
