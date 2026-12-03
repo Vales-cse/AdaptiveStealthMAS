@@ -194,6 +194,9 @@ Base.@kwdef struct IntruderParams
     hysteresis::Float64       = 0.5      # open-minded: utility gain needed to switch desire
     path_hysteresis::Float64  = 0.25     # open-minded: switch route only if this much cheaper (fraction)
     min_lifetime::Int         = 3        # open-minded: turns before news can reconsider
+    # assumed guard model (agents cannot read Params): keep equal to the real values
+    believed_guard_depth::Int   = 3      # cone depth marked as dangerous
+    believed_capture_range::Int = 1      # danger reach = one guard move + this
 end
 
 const COMMITMENTS = (:blind, :open_minded)
@@ -235,7 +238,8 @@ end
 
 function revise!(a::Intruder, p::Percept)
     update_beliefs!(a.beliefs, p)
-    update_danger!(a.beliefs, a.map, p, a.params.danger_decay)
+    P = a.params
+    update_danger!(a.beliefs, a.map, p, P.danger_decay, 1 + P.believed_capture_range, P.believed_guard_depth)
     p.pos == a.map.objective && (a.has_objective = true)
     while !isempty(a.plan) && a.plan[1] == p.pos       # plan[1] = next cell
         popfirst!(a.plan)

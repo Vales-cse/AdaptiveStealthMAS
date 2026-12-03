@@ -26,4 +26,16 @@
         @test all(dist[g] < UNREACHABLE for g in m.guard_starts)      # no guard walled in
         @test all(manhattan(g, m.objective) < manhattan(g, m.entrance) for g in m.guard_starts)
     end
+
+    # No traps: blocking any one free cell keeps the others connected.
+    @testset "$name has no traps" for (name, m) in ["STRUCTURED_MAP" => STRUCTURED_MAP,
+                                                     "STRUCTURED_MAP_3G" => STRUCTURED_MAP_3G]
+        free = [p for p in CartesianIndices(m.walls) if !m.walls[p]]
+        function connected_without(c)
+            walls = copy(m.walls); walls[c] = true
+            dist = bfs_distances(walls, c == m.entrance ? m.objective : m.entrance)
+            all(p -> p == c || dist[p] < UNREACHABLE, free)
+        end
+        @test all(connected_without, free)
+    end
 end
