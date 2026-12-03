@@ -11,7 +11,7 @@ using Test, Random
 using AdaptiveStealthMAS
 using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment, AdaptiveStealthMAS.Perception
 using AdaptiveStealthMAS.Pathfinding, AdaptiveStealthMAS.BDI, AdaptiveStealthMAS.Agents
-using AdaptiveStealthMAS.Simulation
+using AdaptiveStealthMAS.Simulation, AdaptiveStealthMAS.Experiments
 
 # --- Helpers shared by the test files ------------------------------------------
 
@@ -67,4 +67,5 @@ const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP, "STRUCTURED_MAP" => STRUCTURED
     include("test_pathfinding.jl")
     include("test_agents.jl")
     include("test_simulation.jl")
+    include("test_experiments.jl")
 end

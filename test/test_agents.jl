@@ -95,8 +95,10 @@ end
 
     @testset "blind walks past a guard seen on its route; open-minded detours" begin
         guard = t -> (; seen = t >= 2 ? [SeenAgent(1, Pos(4, 2), S)] : SeenAgent[])
-        @test route(intruder(:blind), open_map, guard) == route(intruder(:blind), open_map)
-        @test route(intruder(:open_minded), open_map, guard) != route(intruder(:blind), open_map)
+        blind, open = intruder(:blind), intruder(:open_minded)
+        @test route(blind, open_map, guard) == route(intruder(:blind), open_map)
+        @test route(open, open_map, guard) != route(intruder(:blind), open_map)
+        @test mind_changes(blind) == 0 && mind_changes(open) >= 1      # the detour = a mind change
     end
 
     @testset "evade: in a guard's cone, hide out of its sight" begin
@@ -111,14 +113,12 @@ end
         m = make_map(; guards = Pos[], walls = [Pos(r, c) for r in 2:9 for c in 2:9])
         top, right = SeenAgent(1, Pos(1, 6), W), SeenAgent(2, Pos(6, 10), N)
         switches(params) = begin
-            a, pos, facing, n = Intruder(m; params), m.entrance, N, 0
+            a, pos, facing = Intruder(m; params), m.entrance, N
             for t in 0:15
-                old = copy(a.plan)
                 action = decide!(a, see(t, 0, pos, facing; seen = [isodd(t) ? top : right]))
-                t > 0 && a.kind == :objective && a.plan != old[2:end] && (n += 1)
                 pos, facing = walk(m, pos, facing, action)
             end
-            n
+            mind_changes(a)
         end
         @test switches(IntruderParams(commitment = :open_minded)) <= 1
         @test switches(IntruderParams(commitment = :open_minded, hysteresis = 0.0,

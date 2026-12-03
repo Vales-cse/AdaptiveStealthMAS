@@ -18,7 +18,7 @@ using ..Perception
 using ..Pathfinding
 using ..BDI
 
-export Agent, decide!, agent_id, planner_calls, describe,
+export Agent, decide!, agent_id, planner_calls, mind_changes, describe,
        ScriptedAgent, parse_script, Guard, Intruder, IntruderParams, COMMITMENTS, bdi_agents,
        GuardParams
 
@@ -28,6 +28,7 @@ abstract type Agent end
 agent_id(a::Agent) = a.id
 function decide! end
 planner_calls(::Agent) = 0      # A* calls counted for the metrics
+mind_changes(::Agent) = 0       # intentions changes counted for the metrics, per agent type (I remembered from the classes, useful)
 describe(::Agent) = ""          # one-line state for the trace
 
 # ------------------------------------------------------------------------------
@@ -90,6 +91,7 @@ mutable struct Guard <: Agent
     since::Int                # turn the intention was adopted (investigate timeout)
     waypoint::Pos             # current patrol waypoint
     alarm_handled::Bool       # the alarm is investigated once
+    mind_changes::Int         # mode switches (patrol/investigate/pursue)
 end
 
 function Guard(id::Int, m::GridMap, rng::AbstractRNG; params::GuardParams = GuardParams())
@@ -97,9 +99,10 @@ function Guard(id::Int, m::GridMap, rng::AbstractRNG; params::GuardParams = Guar
     dist  = bfs_distances(m.walls, start)
     zone  = [p for p in CartesianIndices(m.walls) if dist[p] <= params.patrol_radius]
     Guard(id, copy(m.walls), zone, rng, params, GuardBeliefs(), false, start, WAIT,
-          :none, start, Pos[], 0, start, false)
+          :none, start, Pos[], 0, start, false, 0)
 end
 
+mind_changes(g::Guard) = g.mind_changes
 describe(g::Guard) = "G$(g.id) $(g.kind)->$(Tuple(g.target))"
 
 function revise!(g::Guard, p::Percept)
@@ -151,6 +154,7 @@ function deliberate!(g::Guard, p::Percept)
     alarm !== nothing && best.kind == :investigate && best.target == last(alarm) && (g.alarm_handled = true)
     changed = best.kind != g.kind || best.target != g.target
     if changed
+        best.kind != g.kind && g.kind != :none && (g.mind_changes += 1)   # mode switch
         g.kind, g.target, g.since = best.kind, best.target, p.t
     end
     # plan for a new intention, or again after stepping back (plan dropped)
@@ -206,6 +210,7 @@ mutable struct Intruder <: Agent
     map::GridMap
     params::IntruderParams
     planner_calls::Int
+    mind_changes::Int         # intentions dropped before they were achieved
     # --- beliefs ---
     beliefs::IntruderBeliefs
     has_objective::Bool
@@ -220,10 +225,11 @@ end
 function Intruder(m::GridMap; params::IntruderParams = IntruderParams())
     params.commitment in COMMITMENTS ||
         throw(ArgumentError("unknown commitment :$(params.commitment), use one of $COMMITMENTS"))
-    Intruder(INTRUDER_ID, m, params, 0, IntruderBeliefs(), false, :none, m.entrance, Pos[], 0.0, 0)
+    Intruder(INTRUDER_ID, m, params, 0, 0, IntruderBeliefs(), false, :none, m.entrance, Pos[], 0.0, 0)
 end
 
 planner_calls(a::Intruder) = a.planner_calls
+mind_changes(a::Intruder) = a.mind_changes
 describe(a::Intruder) = "I $(a.params.commitment) $(a.kind)->$(Tuple(a.target))"
 
 # Danger as the intruder uses it (all zero without the capability)
@@ -305,6 +311,7 @@ function deliberate!(a::Intruder, p::Percept)
             return
         end
     end
+    a.kind != :none && p.pos != a.target && (a.mind_changes += 1)        # dropped unfinished
     a.kind, a.target, a.utility, a.plan, a.since = best.kind, best.target, best.utility, plan, p.t
 end
 
