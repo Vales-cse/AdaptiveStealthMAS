@@ -12,7 +12,7 @@ using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment
 using AdaptiveStealthMAS.Agents, AdaptiveStealthMAS.Simulation
 
 # Scripted scenarios, written BY HAND for the current SIMPLE_MAP (objective
-# at (2,9), guards at (3,6) and (6,8)): update them if the map changes.
+# at (2,9), guards at (3,4) and (6,7)): update them if the map changes.
 # Intruder round trip: east along row 10, north along column 10, one step
 # west onto the objective, then back the same way.
 const ROUND_TRIP = "EEEEEEEEE NNNNNNNN W  E SSSSSSSS WWWWWWWWW"   # 36 moves

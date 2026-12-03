@@ -135,10 +135,10 @@ end
 const SIMPLE_PLAN = [
     "..........",
     "..##....O.",
-    "..#..1....",   # guard 1
+    "..#1......",   # guard 1
     ".......#..",
     "...##..#..",
-    ".......2..",   # guard 2
+    "......2...",   # guard 2
     "..#.......",
     "..#..##...",
     "..#.......",
@@ -152,7 +152,7 @@ const SIMPLE_MAP = parse_map(SIMPLE_PLAN; intruder_facing = N, guard_facings = [
 const STRUCTURED_PLAN = [
     ".........O",
     ".###.###..",
-    "......#.1.",   # guard 1
+    "......#1..",   # guard 1
     ".##.#.#.#.",
     "..#.....#.",
     "#.#.###...",
@@ -168,7 +168,7 @@ const STRUCTURED_MAP = parse_map(STRUCTURED_PLAN; intruder_facing = N, guard_fac
 const STRUCTURED_PLAN_3G = [
     ".........O",
     ".###.###..",
-    "...3..#.1.",   # guard 3
+    "...3..#1..",   # guard 3
     ".##.#.#.#.",
     "..#.....#.",
     "#.#.###...",

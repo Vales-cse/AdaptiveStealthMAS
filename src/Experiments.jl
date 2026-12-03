@@ -15,7 +15,7 @@ using ..Simulation
 export CALIBRATION_SEEDS, EVALUATION_SEEDS, Config, Summary,
        run_config, wilson, summarize, run_experiment
 
-const CALIBRATION_SEEDS = 1:200        # tuning only
+const CALIBRATION_SEEDS = 1:600       # tuning only
 const EVALUATION_SEEDS  = 1001:1400    # reported results
 
 # One named configuration: everything needed to reproduce it.

@@ -39,11 +39,15 @@ julia --project scripts/experiments.jl commitment   # blind vs open-minded intru
 julia --project scripts/experiments.jl ablation     # intruder without evade / without danger map
 julia --project scripts/experiments.jl guards       # 2 vs 3 guards (structured map)
 julia --project scripts/experiments.jl maps         # simple vs structured map
-julia --project scripts/experiments.jl calibration  # parameter grid used for calibration
+julia --project scripts/experiments.jl calibration  # one parameter at a time, on the calibration seeds
 ```
-Results are reported on seeds 1001-1400; parameters were calibrated on seeds 1-200 only, so the
+Results are reported on seeds 1001-1400; parameters were calibrated on seeds 1-600 only, so the
 reported numbers are not tuned on the same episodes. 
 Remember that results are deterministic, so the same command always prints the same table.
+
+`calibration` shows how the setup was chosen, it only changes one parameter at a time on seeds 1-600.
+The parameters barely changed the outcome, so they kept their defaults and only the guards'
+starting cells were moved away from the objective.
 
 ## Layout
 - `src/` modules: Map, Environment, Perception, Pathfinding, BDI, Communication, Agents,

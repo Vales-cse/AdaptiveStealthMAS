@@ -27,14 +27,18 @@ const EXPERIMENTS = [
                      Config(name = "structured, open",  map = STRUCTURED_MAP)],
 ]
 
-# Calibration grid on the baseline (2 guards, simple map, open-minded).
-# The intruder's believed cone depth follows the real one now
+# Calibration, one parameter at a time on the baseline (2 guards, simple map, open-minded).
+# Believed values follow the real ones
 calibration_grid() = [
-    Config(name = "depth $d radius $r memory $m timeout $i",
-           params   = Params(guard_vision_depth = d),
-           intruder = open_minded(believed_guard_depth = d),
-           guard    = GuardParams(patrol_radius = r, pursue_memory = m, investigate_timeout = i))
-    for d in (2, 3) for r in (3, 4) for m in (1, 2) for i in (5, 10)]
+    Config(name = "defaults"),
+    [Config(name = "patrol_radius $r", guard = GuardParams(patrol_radius = r)) for r in (3, 6)]...,
+    [Config(name = "pursue_memory $k", guard = GuardParams(pursue_memory = k)) for k in (1, 3)]...,
+    [Config(name = "guard depth $d", params = Params(guard_vision_depth = d),
+            intruder = open_minded(believed_guard_depth = d)) for d in (2, 4)]...,
+    [Config(name = "max_turns $t", params = Params(max_turns = t)) for t in (45, 80)]...,
+    Config(name = "capture_range 0", params = Params(capture_range = 0),
+           intruder = open_minded(believed_capture_range = 0)),
+]
 
 name = isempty(ARGS) ? "all" : ARGS[1]
 if name == "calibration"
