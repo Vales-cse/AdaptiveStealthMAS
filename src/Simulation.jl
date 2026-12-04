@@ -24,7 +24,7 @@ using ..Agents
 export EpisodeResult, run_episode, render, frame
 
 # ------------------------------------------------------------------------------
-# Result of one episode (the raw material for the metrics of Stage 6)
+# Result of one episode (the raw material for the experiment metrics)
 # ------------------------------------------------------------------------------
 struct EpisodeResult
     status::Status

@@ -59,8 +59,9 @@ mutable struct WorldState
     status::Status
 end
 
-# What happened during one call to step! (used by the simulator for the trace;
-# in Stage 5 the alarm becomes a SENSOR_ALERT message).
+# What happened during one call to step! (used by the simulator for the trace).
+# The alarm sends no message by itself... in a map this small it would hand every guard the intruder's
+# position, so guards learn it only by seeing it, more easy
 struct StepEvents
     blocked::Vector{Int}              # ids of agents whose move was cancelled
     captured_by::Vector{Int}          # ids of guards that captured the intruder
