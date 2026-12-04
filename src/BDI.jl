@@ -3,12 +3,13 @@
 #  Beliefs (updated ONLY from Percepts, never forget on their own), desires
 #  and plan following. Intentions and the cycle live in Agents.
 
-#  Depends on: Map, Perception
+#  Depends on: Map, Perception, Communication
 # ===========================================================================
 module BDI
 
 using ..Map
 using ..Perception
+using ..Communication
 
 export Sighting, GuardBeliefs, IntruderBeliefs, update_beliefs!, last_known, sighting_age,
        update_danger!, guard_footprint,
@@ -16,14 +17,14 @@ export Sighting, GuardBeliefs, IntruderBeliefs, update_beliefs!, last_known, sig
 
 struct Sighting
     pos::Pos
-    facing::Dir
+    facing::Union{Nothing,Dir}              # nothing when it comes from a message
     t::Int                                  # turn of the sighting
 end
 
 mutable struct GuardBeliefs
     t::Int                                  # turn of the last update
     intruder::Union{Nothing,Sighting}       # last known intruder position
-    alarm::Union{Nothing,Tuple{Int,Pos}}    # (turn first seen, cell)
+    alarm::Union{Nothing,Tuple{Int,Pos}}    # (turn first seen or reported, cell)
 end
 GuardBeliefs() = GuardBeliefs(0, nothing, nothing)
 
@@ -35,12 +36,27 @@ end
 IntruderBeliefs() = IntruderBeliefs(0, Dict{Int,Sighting}(), zeros(GRID_SIZE, GRID_SIZE))
 
 # Seeing an agent replaces its sighting; not seeing it keeps the old one.
+# Messages first (sent at t-1), then my own eyes, which are always the newest.
 function update_beliefs!(b::GuardBeliefs, p::Percept)
     b.t = p.t
+    for m in p.inbox
+        receive!(b, Val(m.type), m)
+    end
     for s in p.seen
         s.id == INTRUDER_ID && (b.intruder = Sighting(s.pos, s.facing, p.t))
     end
     b.alarm === nothing && p.alarm !== nothing && (b.alarm = (p.t, p.alarm))
+    b
+end
+
+# One method per message type (like atender! in the reference): a message informs, the guard decides.
+function receive!(b::GuardBeliefs, ::Val{:intruder_detected}, m::Message)
+    (b.intruder === nothing || m.t > b.intruder.t) && (b.intruder = Sighting(m.pos, nothing, m.t))   # only if newer
+    b
+end
+
+function receive!(b::GuardBeliefs, ::Val{:sensor_alert}, m::Message)
+    b.alarm === nothing && (b.alarm = (m.t, m.pos))
     b
 end
 

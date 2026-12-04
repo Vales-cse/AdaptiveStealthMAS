@@ -8,17 +8,18 @@
 #  BDI agents (Guard, Intruder) follow the cycle
 #      revise! -> reconsider? -> deliberate! -> execute!
 #
-#  Depends on: Map, Perception, Pathfinding, BDI
+#  Depends on: Map, Communication, Perception, Pathfinding, BDI
 # ==============================================================================
 module Agents
 
 using Random
 using ..Map
+using ..Communication
 using ..Perception
 using ..Pathfinding
 using ..BDI
 
-export Agent, decide!, agent_id, planner_calls, mind_changes, describe,
+export Agent, decide!, agent_id, planner_calls, mind_changes, take_messages!, describe,
        ScriptedAgent, parse_script, Guard, Intruder, IntruderParams, COMMITMENTS, bdi_agents,
        GuardParams
 
@@ -27,9 +28,10 @@ abstract type Agent end
 # Every concrete agent has a field `id` and a method decide!(a, p::Percept).
 agent_id(a::Agent) = a.id
 function decide! end
-planner_calls(::Agent) = 0      # A* calls counted for the metrics
-mind_changes(::Agent) = 0       # intentions changes counted for the metrics, per agent type (I remembered from the classes, useful)
-describe(::Agent) = ""          # one-line state for the trace
+planner_calls(::Agent) = 0              # A* calls counted for the metrics
+mind_changes(::Agent) = 0               # intentions changes counted for the metrics, per agent type (I remembered from the classes, useful)
+take_messages!(::Agent) = Message[]     # messages sent this turn, collected by the Simulation
+describe(::Agent) = ""                  # one-line state for the trace
 
 # ------------------------------------------------------------------------------
 # Scripted agent: plays a fixed list of actions, then WAITs (tests and demos).
@@ -67,9 +69,10 @@ end
 # I noticed a params struct is better than constants for testing and fast changes,
 # so guards get one too! (same idea as IntruderParams)
 Base.@kwdef struct GuardParams
-    pursue_memory::Int       = 2    # a sighting this old (turns) still means "pursue"
-    investigate_timeout::Int = 10   # turns before giving up an investigation
-    patrol_radius::Int       = 4    # zone = free cells within this many steps of the start
+    pursue_memory::Int       = 2        # a sighting this old (turns) still means "pursue"
+    investigate_timeout::Int = 10       # turns before giving up an investigation
+    patrol_radius::Int       = 4        # zone = free cells within this many steps of the start
+    communicate::Bool        = false    # report sightings and the alarm to the other guards
 end
 
 # Knows the walls and its zone, NOT the GridMap (so not the objective).
@@ -92,6 +95,7 @@ mutable struct Guard <: Agent
     waypoint::Pos             # current patrol waypoint
     alarm_handled::Bool       # the alarm is investigated once
     mind_changes::Int         # mode switches (patrol/investigate/pursue)
+    outbox::Vector{Message}
 end
 
 function Guard(id::Int, m::GridMap, rng::AbstractRNG; params::GuardParams = GuardParams())
@@ -99,10 +103,11 @@ function Guard(id::Int, m::GridMap, rng::AbstractRNG; params::GuardParams = Guar
     dist  = bfs_distances(m.walls, start)
     zone  = [p for p in CartesianIndices(m.walls) if dist[p] <= params.patrol_radius]
     Guard(id, copy(m.walls), zone, rng, params, GuardBeliefs(), false, start, WAIT,
-          :none, start, Pos[], 0, start, false, 0)
+          :none, start, Pos[], 0, start, false, 0, Message[])
 end
 
 mind_changes(g::Guard) = g.mind_changes
+take_messages!(g::Guard) = (msgs = g.outbox; g.outbox = Message[]; msgs)
 describe(g::Guard) = "G$(g.id) $(g.kind)->$(Tuple(g.target))"
 
 function revise!(g::Guard, p::Percept)
@@ -112,6 +117,7 @@ end
 
 # Where the intruder probably is: `steps` free cells ahead of its sighting.
 function predict(walls::BitMatrix, s::Sighting, steps::Int)
+    s.facing === nothing && return s.pos         # reported sightingl, no direction to follow
     q = s.pos
     for _ in 1:steps
         is_free(walls, q + delta(s.facing)) || break
@@ -175,8 +181,18 @@ function execute!(g::Guard, p::Percept)
     action
 end
 
+# Only what I perceive now and never forwarded
+function report!(g::Guard, p::Percept)
+    for s in p.seen
+        s.id == INTRUDER_ID && push!(g.outbox, Message(g.id, :all, :intruder_detected, s.pos, p.t))
+    end
+    p.alarm !== nothing && g.beliefs.alarm === nothing &&
+        push!(g.outbox, Message(g.id, :all, :sensor_alert, p.alarm, p.t))
+end
+
 # Reactive: a guard deliberates every turn (no commitment strategy).
 function decide!(g::Guard, p::Percept)
+    g.params.communicate && report!(g, p)        # here the alarm is reported only if it is news, better that way
     revise!(g, p)
     deliberate!(g, p)
     execute!(g, p)
