@@ -6,13 +6,15 @@
 #  Vision: triangular cone in front of the agent (widths 1, 3, 5 for depth 3).
 #  A cone cell is visible if it is in the grid, not a wall, and the Bresenham
 #  line to it crosses no wall. Only walls block sight, not agents.
+#  The inbox is filled by the Simulation from the Network: the world holds no messages.
 #
-#  Depends on: Map, Environment
+#  Depends on: Map, Environment, Communication
 # ==============================================================================
 module Perception
 
 using ..Map
 using ..Environment
+using ..Communication
 
 export Percept, SeenAgent, perceive,
        bresenham, line_of_sight, cone_cells, visible_cells
@@ -68,16 +70,19 @@ struct Percept
     visible::Vector{Pos}          # cells seen this turn
     seen::Vector{SeenAgent}       # other agents on visible cells, sorted by id
     alarm::Union{Nothing,Pos}     # alarm cell, if fired and visible (it keeps flashing)
+    inbox::Vector{Message}        # messages delivered this turn (the agent's mailbox)
 end
+# Hand-made percepts (tests) come without messages.
+Percept(t, id, pos, facing, visible, seen, alarm) = Percept(t, id, pos, facing, visible, seen, alarm, Message[])
 
-function perceive(w::WorldState, id::Int)
+function perceive(w::WorldState, id::Int; inbox::Vector{Message} = Message[])
     a = agent_state(w, id)
     depth = id == INTRUDER_ID ? w.params.intruder_vision_depth : w.params.guard_vision_depth
     visible = visible_cells(w.map, a.pos, a.facing, depth)
     seen = [SeenAgent(o.id, o.pos, o.facing) for o in [w.intruder; w.guards]
             if o.id != id && o.pos in visible]
     alarm = isempty(w.alarms) ? nothing : last(first(w.alarms))
-    Percept(w.t, id, a.pos, a.facing, visible, seen, alarm in visible ? alarm : nothing)
+    Percept(w.t, id, a.pos, a.facing, visible, seen, alarm in visible ? alarm : nothing, inbox)
 end
 
 end # module Perception

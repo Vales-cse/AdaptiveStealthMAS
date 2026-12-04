@@ -7,11 +7,11 @@
 module AdaptiveStealthMAS
 
 include("Map.jl")
+include("Communication.jl")
 include("Environment.jl")
 include("Perception.jl")
 include("Pathfinding.jl")
 include("BDI.jl")
-include("Communication.jl")
 include("Agents.jl")
 include("Simulation.jl")
 include("Experiments.jl")
