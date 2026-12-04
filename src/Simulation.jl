@@ -4,17 +4,19 @@
 #  the WorldState and the agents, and connects them through Perception.
 #
 #  One turn:
+#     0. messages sent last turn are delivered (inside the Percept)
 #     1. every agent (sorted by id) gets its Percept and chooses an action
 #     2. the environment resolves all the actions at the same time (step!)
 #     3. the turn is recorded (ASCII trace, metrics)
 #  until the status is no longer RUNNING (CAPTURED, ESCAPED or TIMEOUT).
 #
-#  Depends on: Map, Environment, Perception, Agents
+#  Depends on: Map, Communication, Environment, Perception, Agents
 # ==============================================================================
 module Simulation
 
 using Random
 using ..Map
+using ..Communication
 using ..Environment
 using ..Perception
 using ..Agents
@@ -30,7 +32,7 @@ struct EpisodeResult
     capture_time::Union{Nothing,Int}    # turn of the capture, if any
     alarm_turn::Union{Nothing,Int}      # turn the objective was taken, if any
     intruder_path_length::Int           # number of cells the intruder actually moved
-    messages::Int                       # messages sent (always 0 until Stage 6)
+    messages::Int                       # messages sent by all guards
     planner_calls::Int                  # A* calls of the intruder
     intruder_mind_changes::Int          # intentions the intruder dropped unfinished
     guard_mode_changes::Int             # mode switches, all guards together
@@ -56,25 +58,30 @@ function run_episode(m::GridMap, make_agents::Function;
     frames = String[]
     trace && push!(frames, frame(world))
     path_length = 0
+    net = Network()
     while world.status == RUNNING
-        # 1. everybody decides on its own percept (nobody sees the world)
+        # 1. everybody decides on its own percept; messages sent last turn arrive now
+        delivered = deliverable!(net, world.t)
+        sent = Message[]
         actions = Dict{Int,Action}()
         for a in agents
-            actions[agent_id(a)] = decide!(a, perceive(world, agent_id(a)))
+            actions[agent_id(a)] = decide!(a, perceive(world, agent_id(a); inbox = addressed_to(delivered, agent_id(a))))
+            append!(sent, take_messages!(a))
         end
+        foreach(m -> send!(net, m), sent)
         # 2. simultaneous resolution
         before = world.intruder.pos
         events = step!(world, actions)
         # 3. bookkeeping
         world.intruder.pos != before && (path_length += 1)
-        trace && push!(frames, frame(world, events; minds = filter(!isempty, describe.(agents))))
+        trace && push!(frames, frame(world, events; minds = filter(!isempty, describe.(agents)), sent))
     end
 
     capture_time = world.status == CAPTURED ? world.t : nothing
     alarm_turn   = isempty(world.alarms) ? nothing : first(world.alarms[1])
     calls = sum(planner_calls, agents)                 # only the intruder counts (see DECISIONS)
     guards = agents[2:end]                             # sorted: agents[1] is the intruder
-    EpisodeResult(world.status, world.t, capture_time, alarm_turn, path_length, 0, calls,
+    EpisodeResult(world.status, world.t, capture_time, alarm_turn, path_length, length(net.log), calls,
                   mind_changes(agents[1]), sum(mind_changes, guards; init = 0), frames)
 end
 
@@ -106,7 +113,8 @@ function render(w::WorldState)
 end
 
 # One frame: header + grid + facings (+ events and agent intentions of the turn).
-function frame(w::WorldState, ev::Union{Nothing,StepEvents} = nothing; minds::Vector{String} = String[])
+function frame(w::WorldState, ev::Union{Nothing,StepEvents} = nothing; minds::Vector{String} = String[],
+               sent::Vector{Message} = Message[])
     header = "t=$(w.t)  status=$(w.status)  objective=$(w.has_objective ? "taken" : "no")"
     who(a) = (a.id == INTRUDER_ID ? "I" : "G$(a.id)") * "$(Tuple(a.pos))$(ARROW[a.facing])"
     facings = join([who(w.intruder); who.(w.guards)], "  ")
@@ -117,6 +125,7 @@ function frame(w::WorldState, ev::Union{Nothing,StepEvents} = nothing; minds::Ve
         isempty(ev.blocked) || push!(notes, "blocked: $(ev.blocked)")
     end
     isempty(minds) || push!(notes, join(minds, "  |  "))     # what each agent intends
+    isempty(sent) || push!(notes, "sent: " * join(["G$(m.sender) $(m.type) $(Tuple(m.pos))" for m in sent], "  "))
     join([header; render(w); facings; notes], "\n")
 end
 

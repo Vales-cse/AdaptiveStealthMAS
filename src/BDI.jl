@@ -36,7 +36,7 @@ end
 IntruderBeliefs() = IntruderBeliefs(0, Dict{Int,Sighting}(), zeros(GRID_SIZE, GRID_SIZE))
 
 # Seeing an agent replaces its sighting; not seeing it keeps the old one.
-# Messages first (sent at t-1), then my own eyes, which are always the newest.
+# Messages first (sent at t-1), then my own eyes, which are always the newest, I think is the most logic
 function update_beliefs!(b::GuardBeliefs, p::Percept)
     b.t = p.t
     for m in p.inbox
@@ -49,7 +49,7 @@ function update_beliefs!(b::GuardBeliefs, p::Percept)
     b
 end
 
-# One method per message type (like atender! in the reference): a message informs, the guard decides.
+# One method per message type, so a message informs, the guard decides then
 function receive!(b::GuardBeliefs, ::Val{:intruder_detected}, m::Message)
     (b.intruder === nothing || m.t > b.intruder.t) && (b.intruder = Sighting(m.pos, nothing, m.t))   # only if newer
     b
