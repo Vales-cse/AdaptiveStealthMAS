@@ -30,9 +30,11 @@ struct EpisodeResult
     capture_time::Union{Nothing,Int}    # turn of the capture, if any
     alarm_turn::Union{Nothing,Int}      # turn the objective was taken, if any
     intruder_path_length::Int           # number of cells the intruder actually moved
-    messages::Int                       # messages sent (always 0 until Stage 5)
+    messages::Int                       # messages sent (always 0 until Stage 6)
     planner_calls::Int                  # A* calls of the intruder
-    trace::Vector{String}               # one ASCII frame per turn (empty if trace = false)
+    intruder_mind_changes::Int          # intentions the intruder dropped unfinished
+    guard_mode_changes::Int             # mode switches, all guards together
+    trace::Vector{String}              # one ASCII frame per turn (empty if trace = false)
 end
 
 # ------------------------------------------------------------------------------
@@ -71,7 +73,9 @@ function run_episode(m::GridMap, make_agents::Function;
     capture_time = world.status == CAPTURED ? world.t : nothing
     alarm_turn   = isempty(world.alarms) ? nothing : first(world.alarms[1])
     calls = sum(planner_calls, agents)                 # only the intruder counts (see DECISIONS)
-    EpisodeResult(world.status, world.t, capture_time, alarm_turn, path_length, 0, calls, frames)
+    guards = agents[2:end]                             # sorted: agents[1] is the intruder
+    EpisodeResult(world.status, world.t, capture_time, alarm_turn, path_length, 0, calls,
+                  mind_changes(agents[1]), sum(mind_changes, guards; init = 0), frames)
 end
 
 # ------------------------------------------------------------------------------

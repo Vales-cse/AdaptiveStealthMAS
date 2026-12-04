@@ -11,7 +11,7 @@ using ..Map
 using ..Perception
 
 export Sighting, GuardBeliefs, IntruderBeliefs, update_beliefs!, last_known, sighting_age,
-       update_danger!, guard_footprint, DANGER_REACH, BELIEVED_GUARD_DEPTH,
+       update_danger!, guard_footprint,
        Desire, follow_plan!
 
 struct Sighting
@@ -53,21 +53,19 @@ function update_beliefs!(b::IntruderBeliefs, p::Percept)
 end
 
 # ----- Danger map (for intruder) ------------------------------------------
-const DANGER_REACH         = 2    # one guard move + capture range
-const BELIEVED_GUARD_DEPTH = 3    # assumed: agents cannot read Params
-
-# Free cells a seen guard threatens: near cells + its believed cone.
-function guard_footprint(m::GridMap, pos::Pos, facing::Dir)
-    near = [q for q in CartesianIndices(m.walls) if is_free(m, q) && manhattan(pos, q) <= DANGER_REACH]
-    union(near, visible_cells(m, pos, facing, BELIEVED_GUARD_DEPTH))
+# Free cells a seen guard threatens: cells within reach + its believed cone.
+function guard_footprint(m::GridMap, pos::Pos, facing::Dir, reach::Int, depth::Int)
+    near = [q for q in CartesianIndices(m.walls) if is_free(m, q) && manhattan(pos, q) <= reach]
+    union(near, visible_cells(m, pos, facing, depth))
 end
 
 # Decay everything, then set the footprint of guards seen now to 1
 # (a cell marked "a" turns ago is worth decay^a).
-function update_danger!(b::IntruderBeliefs, m::GridMap, p::Percept, decay::Float64)
+function update_danger!(b::IntruderBeliefs, m::GridMap, p::Percept, decay::Float64,
+                        reach::Int, depth::Int)
     b.danger .*= decay
     for s in p.seen
-        b.danger[guard_footprint(m, s.pos, s.facing)] .= 1.0
+        b.danger[guard_footprint(m, s.pos, s.facing, reach, depth)] .= 1.0
     end
     b
 end

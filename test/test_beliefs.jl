@@ -27,15 +27,15 @@ end
     m = make_map(; walls = [Pos(6, 5)])               # wall right in front of the guard
     guard = [SeenAgent(1, Pos(5, 5), S)]
     b = IntruderBeliefs()
-    update_danger!(b, m, percept(0, guard), 0.7)
+    update_danger!(b, m, percept(0, guard), 0.7, 2, 3)
     @test b.danger[Pos(5, 7)] == 1.0                  # within reach (2 steps)
     @test b.danger[Pos(8, 7)] == 1.0                  # in the believed cone
     @test b.danger[Pos(8, 5)] == 0.0                  # in the cone but behind the wall
     @test b.danger[Pos(1, 1)] == 0.0                  # far away
     for t in 1:2
-        update_danger!(b, m, percept(t), 0.7)         # guard not seen
+        update_danger!(b, m, percept(t), 0.7, 2, 3)         # guard not seen
     end
     @test b.danger[Pos(8, 7)] ≈ 0.7^2                 # decay^age
-    update_danger!(b, m, percept(3, guard), 0.7)
+    update_danger!(b, m, percept(3, guard), 0.7, 2, 3)
     @test b.danger[Pos(8, 7)] == 1.0                  # seen again
 end

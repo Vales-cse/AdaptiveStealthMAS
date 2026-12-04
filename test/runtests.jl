@@ -11,7 +11,7 @@ using Test, Random
 using AdaptiveStealthMAS
 using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment, AdaptiveStealthMAS.Perception
 using AdaptiveStealthMAS.Pathfinding, AdaptiveStealthMAS.BDI, AdaptiveStealthMAS.Agents
-using AdaptiveStealthMAS.Simulation
+using AdaptiveStealthMAS.Simulation, AdaptiveStealthMAS.Experiments
 
 # --- Helpers shared by the test files ------------------------------------------
 
@@ -54,8 +54,9 @@ function in_cone(pos::Pos, facing::Dir, depth::Int, q::Pos)
     1 <= k <= depth && lat <= k - 1
 end
 
-# Every map used by the project. Add STRUCTURED_MAP here when it exists.
-const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP]
+# Every map used by the project (all must respect the design rules in test_map.jl).
+const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP, "STRUCTURED_MAP" => STRUCTURED_MAP,
+                      "STRUCTURED_MAP_3G" => STRUCTURED_MAP_3G]
 
 # --- Tests ---------------------------------------------------------------------
 @testset "AdaptiveStealthMAS" begin
@@ -66,4 +67,5 @@ const PROJECT_MAPS = ["SIMPLE_MAP" => SIMPLE_MAP]
     include("test_pathfinding.jl")
     include("test_agents.jl")
     include("test_simulation.jl")
+    include("test_experiments.jl")
 end

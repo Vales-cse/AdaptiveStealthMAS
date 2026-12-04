@@ -18,7 +18,8 @@ module Map
 export Pos, Dir, N, E, S, W, Action, MOVE_N, MOVE_E, MOVE_S, MOVE_W, WAIT,
        delta, dir_of, move_towards, opposite, manhattan, action_towards,
        GridMap, parse_map, is_free, neighbors,
-       GRID_SIZE, SIMPLE_PLAN, SIMPLE_MAP, INTRUDER_ID
+       GRID_SIZE, SIMPLE_PLAN, SIMPLE_MAP, STRUCTURED_PLAN, STRUCTURED_MAP,
+       STRUCTURED_PLAN_3G, STRUCTURED_MAP_3G, INTRUDER_ID
 
 # ------------------------------------------------------------------------------
 # Positions, directions and actions
@@ -134,10 +135,10 @@ end
 const SIMPLE_PLAN = [
     "..........",
     "..##....O.",
-    "..#..1....",   # guard 1
+    "..#1......",   # guard 1
     ".......#..",
     "...##..#..",
-    ".......2..",   # guard 2
+    "......2...",   # guard 2
     "..#.......",
     "..#..##...",
     "..#.......",
@@ -145,5 +146,38 @@ const SIMPLE_PLAN = [
 ]
 
 const SIMPLE_MAP = parse_map(SIMPLE_PLAN; intruder_facing = N, guard_facings = [S, W])
+
+# Structured map: wall segments make several lanes, no dead ends or single-door
+# rooms (a pursued intruder can always run around a block). Both routes: 18 steps.
+const STRUCTURED_PLAN = [
+    ".........O",
+    ".###.###..",
+    "......#1..",   # guard 1
+    ".##.#.#.#.",
+    "..#.....#.",
+    "#.#.###...",
+    "........2.",   # guard 2
+    ".##.#.#.#.",
+    "....#.....",
+    "E.........",   # entrance / exit
+]
+
+const STRUCTURED_MAP = parse_map(STRUCTURED_PLAN; intruder_facing = N, guard_facings = [W, W])
+
+# STRUCTURED_PLAN plus guard 3 on the west/north lane (2 vs 3 guards experiment).
+const STRUCTURED_PLAN_3G = [
+    ".........O",
+    ".###.###..",
+    "...3..#1..",   # guard 3
+    ".##.#.#.#.",
+    "..#.....#.",
+    "#.#.###...",
+    "........2.",
+    ".##.#.#.#.",
+    "....#.....",
+    "E.........",
+]
+
+const STRUCTURED_MAP_3G = parse_map(STRUCTURED_PLAN_3G; intruder_facing = N, guard_facings = [W, W, E])
 
 end # module Map
