@@ -3,8 +3,8 @@
 #  Results on EVALUATION_SEEDS, calibration on CALIBRATION_SEEDS only. Idea from ML and statistics btw
 #
 #  Usage (from the repository root):
-#      julia --project scripts/experiments.jl                # all four experiments
-#      julia --project scripts/experiments.jl <name>         # commitment | ablation | guards | maps | calibration
+#      julia --project scripts/experiments.jl                # all five experiments
+#      julia --project scripts/experiments.jl <name>         # commitment | ablation | guards | maps | communication | calibration
 # ==================================================================================
 using AdaptiveStealthMAS
 using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment
@@ -14,17 +14,22 @@ blind = IntruderParams(commitment = :blind)
 open_minded(; kw...) = IntruderParams(; commitment = :open_minded, kw...)
 
 const EXPERIMENTS = [
-    "commitment" => [Config(name = "blind", intruder = blind),
-                     Config(name = "open_minded")],
-    "ablation"   => [Config(name = "open_minded"),
-                     Config(name = "no evade",  intruder = open_minded(can_evade = false)),
-                     Config(name = "no danger", intruder = open_minded(uses_danger = false))],
-    "guards"     => [Config(name = "2 guards", map = STRUCTURED_MAP),
-                     Config(name = "3 guards", map = STRUCTURED_MAP_3G)],
-    "maps"       => [Config(name = "simple, blind",     intruder = blind),
-                     Config(name = "simple, open",      ),
-                     Config(name = "structured, blind", map = STRUCTURED_MAP, intruder = blind),
-                     Config(name = "structured, open",  map = STRUCTURED_MAP)],
+    "commitment"    => [Config(name = "blind", intruder = blind),
+                        Config(name = "open_minded")],
+    "ablation"      => [Config(name = "open_minded"),
+                        Config(name = "no evade",  intruder = open_minded(can_evade = false)),
+                        Config(name = "no danger", intruder = open_minded(uses_danger = false))],
+    "guards"        => [Config(name = "2 guards", map = STRUCTURED_MAP),
+                        Config(name = "3 guards", map = STRUCTURED_MAP_3G)],
+    "maps"          => [Config(name = "simple, blind",     intruder = blind),
+                        Config(name = "simple, open",      ),
+                        Config(name = "structured, blind", map = STRUCTURED_MAP, intruder = blind),
+                        Config(name = "structured, open",  map = STRUCTURED_MAP)],
+    "communication" => [Config(name = "$mname, $(c == :blind ? "blind" : "open"), $(comm ? "comm" : "no comm")",
+                               map = m, intruder = IntruderParams(commitment = c), guard = GuardParams(communicate = comm))
+                        for (mname, m) in ("simple" => SIMPLE_MAP, "structured" => STRUCTURED_MAP,
+                                           "structured 3G" => STRUCTURED_MAP_3G)
+                        for c in (:blind, :open_minded) for comm in (false, true)],
 ]
 
 # Calibration, one parameter at a time on the baseline (2 guards, simple map, open-minded).

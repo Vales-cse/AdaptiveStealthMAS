@@ -9,7 +9,7 @@
 # ==============================================================================
 using Test, Random
 using AdaptiveStealthMAS
-using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment, AdaptiveStealthMAS.Perception
+using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Communication, AdaptiveStealthMAS.Environment, AdaptiveStealthMAS.Perception
 using AdaptiveStealthMAS.Pathfinding, AdaptiveStealthMAS.BDI, AdaptiveStealthMAS.Agents
 using AdaptiveStealthMAS.Simulation, AdaptiveStealthMAS.Experiments
 

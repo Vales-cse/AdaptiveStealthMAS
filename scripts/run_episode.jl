@@ -2,7 +2,7 @@
 #  Demo: one episode on SIMPLE_MAP, shown as an ASCII trace.
 #
 #  Usage (from the repository root):
-#      julia --project scripts/run_episode.jl bdi [seed] [blind|open_minded]   # BDI agents
+#      julia --project scripts/run_episode.jl bdi [seed] [blind|open_minded] [comm]   # BDI agents
 #      julia --project scripts/run_episode.jl escape       # scripted agents
 #      julia --project scripts/run_episode.jl capture
 #      julia --project scripts/run_episode.jl timeout
@@ -26,8 +26,10 @@ const SCENARIOS = Dict(
 name = isempty(ARGS) ? "bdi" : ARGS[1]
 seed = length(ARGS) >= 2 ? parse(Int, ARGS[2]) : 1
 commitment = length(ARGS) >= 3 ? Symbol(ARGS[3]) : :blind
+communicate = length(ARGS) >= 4 && ARGS[4] == "comm"
 if name == "bdi"
-    make = (m, rng) -> bdi_agents(m, rng; intruder = IntruderParams(; commitment))
+    make = (m, rng) -> bdi_agents(m, rng; intruder = IntruderParams(; commitment),
+                                  guard = GuardParams(; communicate))
 else
     haskey(SCENARIOS, name) ||
         error("unknown scenario '$name'; use bdi or one of $(sort(collect(keys(SCENARIOS))))")
@@ -39,8 +41,9 @@ r = run_episode(SIMPLE_MAP, make; seed, trace = true)
 for f in r.trace
     println(f, "\n")
 end
-println("== scenario '$name' (seed $seed$(name == "bdi" ? ", $commitment" : "")): $(r.status) after $(r.turns) turns",
+println("== scenario '$name' (seed $seed$(name == "bdi" ? ", $commitment$(communicate ? ", comm" : "")" : "")): $(r.status) after $(r.turns) turns",
         " | intruder moved $(r.intruder_path_length) cells",
         " | alarm turn: $(something(r.alarm_turn, "-"))",
         " | capture turn: $(something(r.capture_time, "-"))",
-        " | planner calls: $(r.planner_calls)")
+        " | planner calls: $(r.planner_calls)",
+        " | messages: $(r.messages)")

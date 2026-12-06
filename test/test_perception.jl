@@ -15,9 +15,9 @@
 
     # Hard rule: agents never access the WorldState.
     @testset "no world references reach the agents" begin
-        value_type(T) = T isa Union ? all(value_type, Base.uniontypes(T)) :
+        value_type(T) = T === Symbol || (T isa Union ? all(value_type, Base.uniontypes(T)) :   # Symbols are interned, never change
                         T <: Vector  ? value_type(eltype(T)) :
-                        !ismutabletype(T) && all(value_type, fieldtypes(T))
+                        !ismutabletype(T) && all(value_type, fieldtypes(T)))
         @test value_type(Percept)                            # only immutable values
         @test !isdefined(Agents, :WorldState) && !isdefined(BDI, :WorldState)
     end

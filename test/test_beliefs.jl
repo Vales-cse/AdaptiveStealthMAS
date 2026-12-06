@@ -1,6 +1,7 @@
 # Beliefs, fed with hand-made percepts (no world needed).
 
-percept(t, seen = SeenAgent[]; alarm = nothing) = Percept(t, 1, Pos(5, 5), N, Pos[], seen, alarm)
+percept(t, seen = SeenAgent[]; alarm = nothing, inbox = Message[]) =
+    Percept(t, 1, Pos(5, 5), N, Pos[], seen, alarm, inbox)
 
 @testset "Beliefs: last known position is retained and ages" begin
     g = GuardBeliefs()
@@ -21,6 +22,18 @@ percept(t, seen = SeenAgent[]; alarm = nothing) = Percept(t, 1, Pos(5, 5), N, Po
     update_beliefs!(b, percept(2, [SeenAgent(2, Pos(6, 5), W)]))
     @test (sighting_age(b, 1), sighting_age(b, 2), sighting_age(b, 3)) == (1, 0, nothing)
     @test last_known(b, 1).pos == Pos(3, 3)
+end
+
+@testset "Beliefs: a reported sighting replaces mine only if newer" begin
+    told(t, type, pos, when) = percept(t; inbox = [Message(2, :all, type, pos, when)])
+    g = GuardBeliefs()
+    update_beliefs!(g, percept(3, [SeenAgent(INTRUDER_ID, Pos(2, 2), E)]))
+    update_beliefs!(g, told(4, :intruder_detected, Pos(9, 9), 2))
+    @test last_known(g, INTRUDER_ID) == Sighting(Pos(2, 2), E, 3)          # older: ignored
+    update_beliefs!(g, told(5, :intruder_detected, Pos(3, 3), 4))
+    @test last_known(g, INTRUDER_ID) == Sighting(Pos(3, 3), nothing, 4)    # newer: adopted, no facing
+    update_beliefs!(g, told(6, :sensor_alert, Pos(1, 10), 5))
+    @test g.alarm == (5, Pos(1, 10))
 end
 
 @testset "Beliefs: danger rises on a sighting and decays with its age" begin

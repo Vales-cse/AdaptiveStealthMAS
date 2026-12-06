@@ -1,7 +1,7 @@
 # BDI agents driven by hand-made percepts: one testset per behaviour rule.
 
-see(t, id, pos, facing; seen = SeenAgent[], alarm = nothing) =
-    Percept(t, id, pos, facing, Pos[], seen, alarm)
+see(t, id, pos, facing; seen = SeenAgent[], alarm = nothing, inbox = Message[]) =
+    Percept(t, id, pos, facing, Pos[], seen, alarm, inbox)
 
 # Apply an action like the environment does (walls only, no other agents).
 function walk(m, pos, facing, a)
