@@ -86,7 +86,15 @@ function changes(c::Config)
     join(diffs, "; ")
 end
 
-const CSV_HEADER = ["experiment", "config", "changes_from_defaults", "seeds", "episodes",
+# Which project milestone a config is (per map); "" for ablations and variants
+function role(c::Config)
+    c.params == Params() || return ""
+    c.intruder == IntruderParams(commitment = :blind) && c.guard == GuardParams() && return "baseline"
+    c.intruder == IntruderParams(commitment = :open_minded) || return ""
+    c.guard == GuardParams() ? "MVP" : c.guard == GuardParams(communicate = true) ? "final" : ""
+end
+
+const CSV_HEADER = ["experiment", "config", "role", "changes_from_defaults", "seeds", "episodes",
                     "captured_pct", "captured_ci95", "escaped_pct", "escaped_ci95", "timeout_pct", "timeout_ci95",
                     "capture_turn", "path_length", "astar_calls", "mind_changes", "guard_mode_changes",
                     "messages", "julia"]
@@ -96,7 +104,7 @@ ci95(k, n) = ((lo, hi) = wilson(k, n); "$(r4(100lo))-$(r4(100hi))")
 
 # One row per config, same numbers as the terminal table but more precision
 csv_rows(title, configs, seeds, summaries) =
-    [Any[title, c.name, changes(c), "$(first(seeds))-$(last(seeds))", s.episodes,
+    [Any[title, c.name, role(c), changes(c), "$(first(seeds))-$(last(seeds))", s.episodes,
          r4(100s.captured / s.episodes), ci95(s.captured, s.episodes),
          r4(100s.escaped / s.episodes), ci95(s.escaped, s.episodes),
          r4(100s.timeouts / s.episodes), ci95(s.timeouts, s.episodes),
@@ -115,11 +123,11 @@ function run_experiment(title::String, configs::Vector{Config}; seeds = EVALUATI
     summaries = [summarize(c.name, run_config(c, seeds)) for c in configs]
     w = maximum(length(c.name) for c in configs) + 2      # name column fits the longest name
     println("== $title, seeds $(first(seeds)):$(last(seeds))")
-    println(rpad("config", w), rpad("captured", 24), rpad("escaped", 24), rpad("timeout", 24),
+    println(rpad("config", w), rpad("role", 10), rpad("captured", 24), rpad("escaped", 24), rpad("timeout", 24),
             "cap.turn  path replans changes g.modes  msgs")
-    for s in summaries
+    for (c, s) in zip(configs, summaries)
         n = s.episodes
-        println(rpad(s.name, w), rpad(rate(s.captured, n), 24), rpad(rate(s.escaped, n), 24),
+        println(rpad(s.name, w), rpad(role(c), 10), rpad(rate(s.captured, n), 24), rpad(rate(s.escaped, n), 24),
                 rpad(rate(s.timeouts, n), 24), num(s.mean_capture_time), "  ", num(s.mean_path_length),
                 "   ", num(s.mean_planner_calls), "   ", num(s.mean_mind_changes),
                 "   ", num(s.mean_guard_mode_changes), " ", num(s.mean_messages))

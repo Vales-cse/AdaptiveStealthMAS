@@ -75,7 +75,6 @@ is_free(m::GridMap, p::Pos) = is_free(m.walls, p)
 
 # Free neighbours of p, always in the order N, E, S, W.
 neighbors(walls::BitMatrix, p::Pos) = [p + d for d in DELTAS if is_free(walls, p + d)]
-neighbors(m::GridMap, p::Pos) = neighbors(m.walls, p)
 
 # Build a GridMap from a plan of characters, checking that the plan makes sense.
 #   intruder_facing  initial facing of the intruder

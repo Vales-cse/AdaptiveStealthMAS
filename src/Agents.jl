@@ -70,7 +70,7 @@ end
 # so guards get one too! (same idea as IntruderParams)
 Base.@kwdef struct GuardParams
     pursue_memory::Int       = 2        # a sighting this old (turns) still means "pursue"
-    investigate_timeout::Int = 10       # turns before giving up an investigation
+    investigate_timeout::Int = 10       # turns before giving up an investigation (no measured effect... investigations reach their target first)
     patrol_radius::Int       = 4        # zone = free cells within this many steps of the start
     communicate::Bool        = false    # report sightings and the alarm to the other guards
 end

@@ -95,7 +95,7 @@ sighting_age(b, id::Int) = (s = last_known(b, id)) === nothing ? nothing : b.t -
 # --- Desires and plans --------------------------------------------------------
 
 struct Desire
-    kind::Symbol          # guards: :patrol | :investigate | :pursue; intruder: :objective | :escape
+    kind::Symbol          # guards: :patrol | :investigate | :pursue; intruder: :objective | :escape | :evade
     target::Pos
     utility::Float64
 end

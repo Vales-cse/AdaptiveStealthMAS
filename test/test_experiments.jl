@@ -26,5 +26,6 @@
         @test a == file()
         @test count(==(UInt8('\n')), a) == 1 + 2              # header + one row per config
         @test Experiments.changes(cs[1]) == ""                # IntruderParams() is blind by default
+        @test Experiments.role.(cs) == ["baseline", "MVP"]
     end
 end
