@@ -12,4 +12,19 @@
         @test (s.episodes, s.captured, s.escaped, s.timeouts) == (4, 2, 1, 1)
         @test s.mean_capture_time == 15.0
     end
+
+    @testset "CSV: same seeds give byte-identical files, defaults list no changes" begin
+        cs = [Config(name = "simple, blind", intruder = IntruderParams(commitment = :blind)), Config(name = "open")]
+        function file()
+            path = joinpath(mktempdir(), "t.csv")
+            redirect_stdout(devnull) do
+                write_csv(path, csv_rows("t", cs, 1:5, run_experiment("t", cs; seeds = 1:5)))
+            end
+            read(path)
+        end
+        a = file()
+        @test a == file()
+        @test count(==(UInt8('\n')), a) == 1 + 2              # header + one row per config
+        @test Experiments.changes(cs[1]) == ""                # IntruderParams() is blind by default
+    end
 end
