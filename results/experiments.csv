@@ -1,0 +1,24 @@
+experiment,config,role,changes_from_defaults,seeds,episodes,captured_pct,captured_ci95,escaped_pct,escaped_ci95,timeout_pct,timeout_ci95,capture_turn,path_length,astar_calls,mind_changes,guard_mode_changes,messages,julia
+commitment,blind,baseline,,1001-1400,400,79.5,75.272-83.1668,20.5,16.8332-24.728,0.0,0.0-0.9513,10.4969,14.935,1.2875,0.0,1.4675,0.0,1.13.4
+commitment,open_minded,MVP,intruder.commitment=open_minded,1001-1400,400,65.75,60.9694-70.231,34.0,29.5295-38.7749,0.25,0.0441-1.4024,15.7338,22.97,3.225,1.0675,3.2425,0.0,1.13.4
+ablation,open_minded,MVP,intruder.commitment=open_minded,1001-1400,400,65.75,60.9694-70.231,34.0,29.5295-38.7749,0.25,0.0441-1.4024,15.7338,22.97,3.225,1.0675,3.2425,0.0,1.13.4
+ablation,no evade,,intruder.commitment=open_minded; intruder.can_evade=false,1001-1400,400,61.5,56.6434-66.1378,38.25,33.6204-43.1032,0.25,0.0441-1.4024,15.8699,24.26,2.72,1.0975,3.5075,0.0,1.13.4
+ablation,no danger,,intruder.commitment=open_minded; intruder.uses_danger=false,1001-1400,400,79.25,75.0069-82.9366,20.75,17.0634-24.9931,0.0,0.0-0.9513,10.4574,14.9275,2.2,0.0,1.4525,0.0,1.13.4
+guards,2 guards,MVP,map=STRUCTURED_MAP; intruder.commitment=open_minded,1001-1400,400,61.0,56.1371-65.6537,39.0,34.3463-43.8629,0.0,0.0-0.9513,22.1967,28.365,2.7775,0.5075,2.3175,0.0,1.13.4
+guards,3 guards,MVP,map=STRUCTURED_MAP_3G; intruder.commitment=open_minded,1001-1400,400,82.75,78.7404-86.1365,17.25,13.8635-21.2596,0.0,0.0-0.9513,16.8187,20.9375,3.1425,0.9575,2.645,0.0,1.13.4
+maps,"simple, blind",baseline,,1001-1400,400,79.5,75.272-83.1668,20.5,16.8332-24.728,0.0,0.0-0.9513,10.4969,14.935,1.2875,0.0,1.4675,0.0,1.13.4
+maps,"simple, open",MVP,intruder.commitment=open_minded,1001-1400,400,65.75,60.9694-70.231,34.0,29.5295-38.7749,0.25,0.0441-1.4024,15.7338,22.97,3.225,1.0675,3.2425,0.0,1.13.4
+maps,"structured, blind",baseline,map=STRUCTURED_MAP,1001-1400,400,67.25,62.5057-71.6661,32.75,28.3339-37.4943,0.0,0.0-0.9513,18.7844,24.4225,1.7675,0.0,1.9,0.0,1.13.4
+maps,"structured, open",MVP,map=STRUCTURED_MAP; intruder.commitment=open_minded,1001-1400,400,61.0,56.1371-65.6537,39.0,34.3463-43.8629,0.0,0.0-0.9513,22.1967,28.365,2.7775,0.5075,2.3175,0.0,1.13.4
+communication,"simple, blind, no comm",baseline,,1001-1400,400,79.5,75.272-83.1668,20.5,16.8332-24.728,0.0,0.0-0.9513,10.4969,14.935,1.2875,0.0,1.4675,0.0,1.13.4
+communication,"simple, blind, comm",,guard.communicate=true,1001-1400,400,79.0,74.742-82.7063,21.0,17.2937-25.258,0.0,0.0-0.9513,10.5601,15.0925,1.295,0.0,2.1175,1.7125,1.13.4
+communication,"simple, open, no comm",MVP,intruder.commitment=open_minded,1001-1400,400,65.75,60.9694-70.231,34.0,29.5295-38.7749,0.25,0.0441-1.4024,15.7338,22.97,3.225,1.0675,3.2425,0.0,1.13.4
+communication,"simple, open, comm",final,intruder.commitment=open_minded; guard.communicate=true,1001-1400,400,64.0,59.1834-68.5503,36.0,31.4497-40.8166,0.0,0.0-0.9513,14.9219,22.685,3.07,0.9775,4.525,2.98,1.13.4
+communication,"structured, blind, no comm",baseline,map=STRUCTURED_MAP,1001-1400,400,67.25,62.5057-71.6661,32.75,28.3339-37.4943,0.0,0.0-0.9513,18.7844,24.4225,1.7675,0.0,1.9,0.0,1.13.4
+communication,"structured, blind, comm",,map=STRUCTURED_MAP; guard.communicate=true,1001-1400,400,59.75,54.8733-64.4412,40.25,35.5588-45.1267,0.0,0.0-0.9513,17.9833,25.235,1.7825,0.0,2.87,2.195,1.13.4
+communication,"structured, open, no comm",MVP,map=STRUCTURED_MAP; intruder.commitment=open_minded,1001-1400,400,61.0,56.1371-65.6537,39.0,34.3463-43.8629,0.0,0.0-0.9513,22.1967,28.365,2.7775,0.5075,2.3175,0.0,1.13.4
+communication,"structured, open, comm",final,map=STRUCTURED_MAP; intruder.commitment=open_minded; guard.communicate=true,1001-1400,400,49.25,44.381-54.1332,50.75,45.8668-55.619,0.0,0.0-0.9513,21.0558,29.485,2.68,0.4225,3.9475,4.7425,1.13.4
+communication,"structured 3G, blind, no comm",baseline,map=STRUCTURED_MAP_3G,1001-1400,400,91.25,88.0739-93.6413,8.75,6.3587-11.9261,0.0,0.0-0.9513,12.4849,14.5425,1.265,0.0,1.34,0.0,1.13.4
+communication,"structured 3G, blind, comm",,map=STRUCTURED_MAP_3G; guard.communicate=true,1001-1400,400,85.75,81.9836-88.8362,14.25,11.1638-18.0164,0.0,0.0-0.9513,11.3353,14.85,1.2525,0.0,2.6025,1.2025,1.13.4
+communication,"structured 3G, open, no comm",MVP,map=STRUCTURED_MAP_3G; intruder.commitment=open_minded,1001-1400,400,82.75,78.7404-86.1365,17.25,13.8635-21.2596,0.0,0.0-0.9513,16.8187,20.9375,3.1425,0.9575,2.645,0.0,1.13.4
+communication,"structured 3G, open, comm",final,map=STRUCTURED_MAP_3G; intruder.commitment=open_minded; guard.communicate=true,1001-1400,400,76.5,72.1049-80.391,23.5,19.609-27.8951,0.0,0.0-0.9513,15.4739,21.0775,3.025,0.905,5.875,3.96,1.13.4

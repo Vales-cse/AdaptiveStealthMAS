@@ -5,10 +5,13 @@
 #  Usage (from the repository root):
 #      julia --project scripts/experiments.jl                # all five experiments
 #      julia --project scripts/experiments.jl <name>         # commitment | ablation | guards | maps | communication | calibration
+#  CSV (one row per config): results/experiments.csv for all five, else results/<name>.csv
 # ==================================================================================
 using AdaptiveStealthMAS
 using AdaptiveStealthMAS.Map, AdaptiveStealthMAS.Environment
 using AdaptiveStealthMAS.Agents, AdaptiveStealthMAS.Experiments
+
+const RESULTS = normpath(joinpath(@__DIR__, "..", "results"))   # works from any folder
 
 blind = IntruderParams(commitment = :blind)
 open_minded(; kw...) = IntruderParams(; commitment = :open_minded, kw...)
@@ -46,15 +49,19 @@ calibration_grid() = [
 ]
 
 name = isempty(ARGS) ? "all" : ARGS[1]
+rows = []
 if name == "calibration"
-    run_experiment("calibration", calibration_grid(); seeds = CALIBRATION_SEEDS)
+    grid = calibration_grid()
+    append!(rows, csv_rows(name, grid, CALIBRATION_SEEDS, run_experiment(name, grid; seeds = CALIBRATION_SEEDS)))
 elseif name == "all"
     for (title, configs) in EXPERIMENTS
-        run_experiment(title, configs)
+        append!(rows, csv_rows(title, configs, EVALUATION_SEEDS, run_experiment(title, configs)))
         println()
     end
 else
     i = findfirst(e -> first(e) == name, EXPERIMENTS)
     i === nothing && error("unknown experiment '$name'; use one of $(first.(EXPERIMENTS)) or calibration")
-    run_experiment(name, last(EXPERIMENTS[i]))
+    configs = last(EXPERIMENTS[i])
+    append!(rows, csv_rows(name, configs, EVALUATION_SEEDS, run_experiment(name, configs)))
 end
+write_csv(joinpath(RESULTS, (name == "all" ? "experiments" : name) * ".csv"), rows)
