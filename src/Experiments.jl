@@ -123,7 +123,8 @@ function run_experiment(title::String, configs::Vector{Config}; seeds = EVALUATI
     summaries = [summarize(c.name, run_config(c, seeds)) for c in configs]
     w = maximum(length(c.name) for c in configs) + 2      # name column fits the longest name
     println("== $title, seeds $(first(seeds)):$(last(seeds))")
-    println(rpad("config", w), rpad("role", 10), rpad("captured", 24), rpad("escaped", 24), rpad("timeout", 24),
+    println(rpad("config", w), rpad("role", 10), rpad("captured [95% CI]", 24), rpad("escaped [95% CI]", 24),
+            rpad("timeout [95% CI]", 24),
             "cap.turn  path replans changes g.modes  msgs")
     for (c, s) in zip(configs, summaries)
         n = s.episodes
